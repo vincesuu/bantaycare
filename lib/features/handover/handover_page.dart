@@ -9,10 +9,68 @@ import '../../shared/widgets/care_page.dart';
 import 'handover_detail_page.dart';
 import 'handover_editor_page.dart';
 import 'widgets/handover_record_summary.dart';
+import 'widgets/handover_history_tile.dart';
 
-class HandoverPage extends StatelessWidget {
+enum _HistoryFilter { all, received, sent }
+
+class HandoverPage extends StatefulWidget {
   const HandoverPage({super.key, required this.session});
   final CareState session;
+
+  @override
+  State<HandoverPage> createState() => _HandoverPageState();
+}
+
+class _HandoverPageState extends State<HandoverPage> {
+  CareState get session => widget.session;
+  final _historySection = GlobalKey();
+  _HistoryFilter _historyFilter = _HistoryFilter.all;
+
+  @override
+  void didUpdateWidget(covariant HandoverPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != widget.session) {
+      _historyFilter = _HistoryFilter.all;
+    }
+  }
+
+  void _showHistory() {
+    final section = _historySection.currentContext;
+    if (section == null) return;
+    Scrollable.ensureVisible(
+      section,
+      duration: CareMotion.duration(context),
+      alignment: 0,
+    );
+  }
+
+  Future<void> _create(BuildContext context) async {
+    final savedId = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => HandoverEditorPage(session: session)),
+    );
+    if (!context.mounted || savedId == null || !session.isLoaded) return;
+    final record = session.handovers.where((h) => h.id == savedId).firstOrNull;
+    if (record == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not open the saved handover. Refresh care data to check its status before sending again.',
+          ),
+        ),
+      );
+      return;
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Handover sent to ${session.caregiverById(record.incomingCaregiverId).name}.',
+          ),
+        ),
+      );
+    _open(context, record);
+  }
 
   void _open(BuildContext context, Handover record) =>
       Navigator.of(context).push<void>(
@@ -25,12 +83,30 @@ class HandoverPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pendingTasks = session.pendingTasks;
-    final awaiting = session.handovers
-        .where((record) => record.acknowledgment == null)
+    final history = session.handovers.toList()
+      ..sort((first, second) {
+        final time = second.writtenAt.compareTo(first.writtenAt);
+        return time == 0 ? first.id.compareTo(second.id) : time;
+      });
+    final awaiting = history.where((record) => record.isAwaiting).toList();
+    final featured = awaiting.isEmpty ? history.firstOrNull : awaiting.first;
+    // History is always based on the complete membership-checked circle read.
+    // Direction filters never use the awaiting queue or exclude terminal states.
+    final received = history
+        .where(
+          (record) => record.incomingCaregiverId == session.activeCaregiver.id,
+        )
         .toList();
-    final featured = awaiting.isEmpty
-        ? session.handovers.firstOrNull
-        : awaiting.first;
+    final sent = history
+        .where(
+          (record) => record.outgoingCaregiverId == session.activeCaregiver.id,
+        )
+        .toList();
+    final visibleHistory = switch (_historyFilter) {
+      _HistoryFilter.all => history,
+      _HistoryFilter.received => received,
+      _HistoryFilter.sent => sent,
+    };
     return CarePage(
       key: const PageStorageKey('handover'),
       children: [
@@ -43,11 +119,7 @@ class HandoverPage extends StatelessWidget {
                 !session.canSendHandover ||
                     (session.isSaving || session.isLoading)
                 ? null
-                : () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(
-                      builder: (_) => HandoverEditorPage(session: session),
-                    ),
-                  ),
+                : () => _create(context),
             icon: const Icon(Icons.note_add_outlined),
             label: const Text('Create handover'),
           ),
@@ -56,6 +128,16 @@ class HandoverPage extends StatelessWidget {
           const Text(
             'A caregiver account and another caregiver in this circle are needed to send a handover.',
           ),
+        const SizedBox(height: CareTokens.small),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey('view-handover-history'),
+            onPressed: _showHistory,
+            icon: const Icon(Icons.history),
+            label: Text('View history (${history.length})'),
+          ),
+        ),
         const SizedBox(height: CareTokens.section),
         CareHeading(
           awaiting.isEmpty
@@ -69,108 +151,111 @@ class HandoverPage extends StatelessWidget {
             message: 'Handovers need two caregivers in the circle. A caregiver can send a note and pending-task snapshot to another caregiver.',
           ),
         if (awaiting.isEmpty && featured != null) ...[
-          const CareEmptyState(
-            title: 'All handovers acknowledged',
-            message: 'Your care circle has read every handover. Tasks still have their own completion status.',
+          CareEmptyState(
+            title: history.every((h) => h.acknowledgment != null)
+                ? 'All handovers acknowledged'
+                : 'No handovers awaiting review',
+            message: 'Handovers are acknowledged or canceled. Tasks still have their own completion status.',
           ),
           const SizedBox(height: CareTokens.medium),
         ],
         if (featured != null)
-          HandoverRecordSummary(session: session, handover: featured),
+          HandoverRecordSummary(
+            session: session,
+            handover: featured,
+            onOpen: () => _open(context, featured),
+          ),
         if (awaiting.length > 1) ...[
           const SizedBox(height: CareTokens.large),
           const CareHeading('Also awaiting a review'),
           const SizedBox(height: CareTokens.medium),
           for (final record in awaiting.skip(1)) ...[
-            Card(
-              child: ListTile(
-                key: ValueKey('awaiting-${record.id}'),
-                contentPadding: const EdgeInsets.all(16),
-                leading: const Icon(Icons.mark_email_unread_outlined),
-                title: Text(
-                  'For ${session.caregiverById(record.incomingCaregiverId).name}',
-                ),
-                subtitle: Text(
-                  '${session.caregiverById(record.outgoingCaregiverId).name} · ${timestampLabel(record.writtenAt)}',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _open(context, record),
-              ),
+            HandoverHistoryTile(
+              session: session,
+              handover: record,
+              keyPrefix: 'awaiting',
+              onOpen: () => _open(context, record),
             ),
             const SizedBox(height: CareTokens.medium),
           ],
         ],
         const SizedBox(height: CareTokens.section),
-        const CareHeading(
+        CareHeading(
+          key: _historySection,
           'Handover history',
-          subtitle: 'Newest first. Open a handover for its original snapshot and current task status.',
+          subtitle: 'All statuses, including acknowledged and canceled handovers. Newest first. Tap an entry for details.',
+        ),
+        const SizedBox(height: CareTokens.small),
+        Wrap(
+          spacing: CareTokens.small,
+          runSpacing: CareTokens.small,
+          children: [
+            for (final filter in _HistoryFilter.values)
+              ChoiceChip(
+                key: ValueKey('handover-history-filter-${filter.name}'),
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                selected: _historyFilter == filter,
+                onSelected: (_) => setState(() => _historyFilter = filter),
+                label: Text(switch (filter) {
+                  _HistoryFilter.all => 'All (${history.length})',
+                  _HistoryFilter.received => 'Received (${received.length})',
+                  _HistoryFilter.sent => 'Sent (${sent.length})',
+                }),
+              ),
+          ],
         ),
         const SizedBox(height: CareTokens.large),
-        for (final record in session.handovers)
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: 24,
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 24),
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: record.acknowledgment == null
-                              ? CareTokens.warning
-                              : CareTokens.success,
-                        ),
-                      ),
-                      const Expanded(
-                        child: VerticalDivider(width: 24, thickness: 2),
-                      ),
-                    ],
+        if (visibleHistory.isEmpty)
+          CareEmptyState(
+            title: switch (_historyFilter) {
+              _HistoryFilter.all => 'No handover history yet',
+              _HistoryFilter.received => 'No received handovers',
+              _HistoryFilter.sent => 'No sent handovers',
+            },
+            message:
+                'History for ${session.patient.name} includes awaiting, acknowledged and canceled records. Choose All to see every handover shared with this circle.',
+          ),
+        for (final record in visibleHistory)
+          // Let the tile lay out at its actual text width. IntrinsicHeight
+          // underestimated wrapped cancellation metadata beside the chevron,
+          // leaving painted text outside the row's visible/tappable bounds.
+          Stack(
+            children: [
+              const PositionedDirectional(
+                start: 11,
+                top: 34,
+                bottom: 0,
+                width: 2,
+                child: ColoredBox(color: CareTokens.border),
+              ),
+              PositionedDirectional(
+                start: 7,
+                top: 24,
+                width: 10,
+                height: 10,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: record.isCanceled
+                        ? CareTokens.muted
+                        : record.acknowledgment == null
+                        ? CareTokens.warning
+                        : CareTokens.success,
                   ),
                 ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: CareTokens.medium),
-                    child: Card(
-                      child: ListTile(
-                        key: ValueKey('handover-history-${record.id}'),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        title: Text(
-                          '${session.caregiverById(record.outgoingCaregiverId).name} to ${session.caregiverById(record.incomingCaregiverId).name}',
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(timestampLabel(record.writtenAt)),
-                            const SizedBox(height: CareTokens.small),
-                            CareStatusChip(
-                              label: record.acknowledgment == null
-                                  ? 'Not yet acknowledged'
-                                  : 'Acknowledged',
-                              tone: record.acknowledgment == null
-                                  ? CareTone.warning
-                                  : CareTone.success,
-                              icon: record.acknowledgment == null
-                                  ? Icons.schedule
-                                  : Icons.check_circle_outline,
-                            ),
-                          ],
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => _open(context, record),
-                      ),
-                    ),
-                  ),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: 24,
+                  bottom: CareTokens.medium,
                 ),
-              ],
-            ),
+                child: HandoverHistoryTile(
+                  session: session,
+                  handover: record,
+                  onOpen: () => _open(context, record),
+                ),
+              ),
+            ],
           ),
         const SizedBox(height: CareTokens.section),
         CareHeading(

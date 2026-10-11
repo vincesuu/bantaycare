@@ -100,7 +100,10 @@ void main() {
       final record = saved.handovers.first;
       expect(record.note, 'Ready for Ana.');
       expect(record.pendingTaskSnapshot, hasLength(3));
+      expect(find.text('Handover details'), findsOneWidget);
+      expect(find.text('Handover sent to Ana Santos.'), findsOneWidget);
       expect(find.text('From Marco Reyes to Ana Santos'), findsOneWidget);
+      await _tap(tester, find.byTooltip('Back'));
       final keys = tester
           .widgetList<ListTile>(find.byType(ListTile))
           .map((tile) => tile.key)
@@ -244,10 +247,7 @@ void main() {
       );
       await _chooseAna(tester);
       await _tap(tester, find.byKey(const ValueKey('submit-handover')));
-      await _tap(
-        tester,
-        find.byKey(const ValueKey('handover-history-handover-1')),
-      );
+      expect(find.text('Handover details'), findsOneWidget);
       await _tap(tester, find.byKey(const ValueKey('current-call')));
       expect(tester.takeException(), isNull);
     },

@@ -27,6 +27,12 @@ class TodayPage extends StatefulWidget {
 class _TodayPageState extends State<TodayPage> {
   CareState get session => widget.session;
   late DateTime _selectedDate;
+  final _overduePanel = GlobalKey();
+
+  static int _byTime(CareTask first, CareTask second) {
+    final time = first.scheduledAt.compareTo(second.scheduledAt);
+    return time != 0 ? time : first.id.compareTo(second.id);
+  }
 
   @override
   void initState() {
@@ -43,11 +49,16 @@ class _TodayPageState extends State<TodayPage> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     final savedId = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) => TaskEditorPage(session: session, task: task),
+        builder: (_) => TaskEditorPage(
+          session: session,
+          task: task,
+          initialDate: _selectedDate,
+        ),
       ),
     );
-    if (!mounted || savedId == null) return;
-    final saved = session.tasks.firstWhere((task) => task.id == savedId);
+    if (!mounted || savedId == null || !session.isLoaded) return;
+    final saved = session.tasks.where((task) => task.id == savedId).firstOrNull;
+    if (saved == null) return;
     _selectDate(saved.scheduledAt);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -64,7 +75,7 @@ class _TodayPageState extends State<TodayPage> {
 
   @override
   Widget build(BuildContext context) {
-    final pending = session.pendingTasks;
+    final pending = session.pendingTasks.toList()..sort(_byTime);
     final now = session.date;
     final overdue = pending
         .where((task) => task.scheduledAt.isBefore(now))
@@ -73,12 +84,14 @@ class _TodayPageState extends State<TodayPage> {
         .where((task) => !task.scheduledAt.isBefore(now))
         .firstOrNull;
     final next = upcoming ?? pending.firstOrNull;
-    final activities = session.tasks
-        .where((task) => calendarDate(task.scheduledAt) == _selectedDate)
-        .toList();
+    final activities =
+        session.tasks
+            .where((task) => calendarDate(task.scheduledAt) == _selectedDate)
+            .toList()
+          ..sort(_byTime);
     final isToday = _selectedDate == calendarDate(now);
     final awaiting = session.handovers
-        .where((record) => record.acknowledgment == null)
+        .where((record) => record.isAwaiting)
         .length;
     return CarePage(
       key: const PageStorageKey('today'),
@@ -186,7 +199,11 @@ class _TodayPageState extends State<TodayPage> {
                 foregroundColor: CareTokens.error,
                 padding: EdgeInsets.zero,
               ),
-              onPressed: () => _selectDate(overdue.first.scheduledAt),
+              onPressed: () => Scrollable.ensureVisible(
+                _overduePanel.currentContext!,
+                alignment: .1,
+                duration: CareMotion.duration(context),
+              ),
               icon: const Icon(Icons.error_outline, size: 18),
               label: Text(
                 '${overdue.length} overdue ${overdue.length == 1 ? 'task' : 'tasks'} · View',
@@ -197,7 +214,7 @@ class _TodayPageState extends State<TodayPage> {
         const SizedBox(height: 4),
         WeekStrip(
           selectedDate: _selectedDate,
-          today: now,
+          onToday: () => _selectDate(session.date),
           taskDates: session.tasks
               .map((task) => calendarDate(task.scheduledAt))
               .toSet(),
@@ -294,6 +311,49 @@ class _TodayPageState extends State<TodayPage> {
             style: Theme.of(context).textTheme.bodySmall
                 ?.copyWith(color: CareTokens.muted),
           ),
+        const SizedBox(height: 20),
+        CarePanel(
+          key: _overduePanel,
+          padding: 12,
+          child: Column(
+            key: const ValueKey('overdue-section'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CareHeading(
+                'Overdue (${overdue.length})',
+                subtitle:
+                    'Unfinished tasks scheduled before now, across all dates.',
+              ),
+              if (overdue.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'No overdue tasks. Your care plan is up to date.',
+                  ),
+                )
+              else
+                for (var index = 0; index < overdue.length; index++) ...[
+                  if (index > 0) const Divider(),
+                  ListTile(
+                    key: ValueKey('overdue-${overdue[index].id}'),
+                    contentPadding: EdgeInsets.zero,
+                    minTileHeight: CareTokens.touchTarget,
+                    leading: const Icon(
+                      Icons.error_outline,
+                      color: CareTokens.error,
+                      size: 20,
+                    ),
+                    title: Text(overdue[index].title),
+                    subtitle: Text(
+                      '${timestampLabel(overdue[index].scheduledAt)}\nAssigned to ${session.caregiverById(overdue[index].assignedCaregiverId).name}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () => _openDetails(overdue[index]),
+                  ),
+                ],
+            ],
+          ),
+        ),
         const SizedBox(height: 20),
         CarePhotoBanner(
           title: 'Care continues, together.',

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../app/design_tokens.dart';
 import '../../shared/formatters.dart';
+import '../../shared/models/care_models.dart';
 import '../../shared/state/care_state.dart';
 import '../../shared/widgets/care_components.dart';
 import '../../shared/widgets/care_page.dart';
 import '../../shared/widgets/care_unavailable_page.dart';
 import '../../shared/widgets/session_storage_status.dart';
 import 'task_editor_page.dart';
+import 'task_deleted_page.dart';
 
 class TaskDetailPage extends StatelessWidget {
   const TaskDetailPage({
@@ -18,12 +20,65 @@ class TaskDetailPage extends StatelessWidget {
   final CareState session;
   final String taskId;
 
+  Future<void> _delete(BuildContext context, CareTask task) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('Delete task?'),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(task.title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            const Text(
+              'Remove this pending task from the care plan? Handover snapshots will be kept. This cannot be undone.',
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-delete-task'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete task'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final deleted = await session.deleteTask(task.id);
+    if (!context.mounted) return;
+    if (deleted) {
+      if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Task deleted.')));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Deletion was not confirmed. The task may have changed. Check the message and refresh care data.',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
     builder: (context, _) {
       if (!session.isLoaded) return CareUnavailablePage(session: session);
-      final task = session.tasks.firstWhere((task) => task.id == taskId);
+      final task = session.tasks.where((task) => task.id == taskId).firstOrNull;
+      if (task == null) return TaskDeletedPage(session: session);
       final overdue =
           !task.isComplete && task.scheduledAt.isBefore(session.date);
       final completion = task.completion;
@@ -111,6 +166,22 @@ class TaskDetailPage extends StatelessWidget {
                         icon: const Icon(Icons.edit_outlined),
                         label: const Text('Edit task'),
                       ),
+                      if (!session.isDemo) ...[
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          key: ValueKey('detail-delete-${task.id}'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Theme.of(context)
+                                .colorScheme
+                                .error,
+                          ),
+                          onPressed: session.canDeleteTask(task.id)
+                              ? () => _delete(context, task)
+                              : null,
+                          icon: const Icon(Icons.delete_outline),
+                          label: const Text('Delete task'),
+                        ),
+                      ],
                     ],
                   ],
                 ),

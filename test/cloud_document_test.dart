@@ -29,7 +29,7 @@ void main() {
       },
     ],
     'handovers': [
-      {
+      <String, dynamic>{
         'id': 'handover',
         'sender_id': 'sender',
         'recipient_id': 'recipient',
@@ -97,5 +97,65 @@ void main() {
     final state = SupabaseCareRepository.decodeCircle(data);
     expect(state.tasks, isEmpty);
     expect(state.handovers, isEmpty);
+  });
+  test('restart restores cancellation with precise server time and deleted snapshot', () {
+    final data = document()..['tasks'] = [];
+    final record = (data['handovers'] as List).single as Map<String, dynamic>;
+    record.addAll({
+      'acknowledged_by': null,
+      'acknowledged_at': null,
+      'canceled_by': 'sender',
+      'canceled_at': '2030-01-02T03:04:05.123456+00:00',
+      'cancellation_reason': 'A new plan replaces this handover.',
+    });
+    final state = SupabaseCareRepository.decodeCircle(data);
+    final handover = state.handovers.single;
+    expect(handover.id, 'handover');
+    expect(handover.isAwaiting, isFalse);
+    expect(handover.acknowledgment, isNull);
+    expect(handover.cancellation!.caregiverId, 'sender');
+    expect(
+      handover.cancellation!.recordedAt.toUtc(),
+      DateTime.utc(2030, 1, 2, 3, 4, 5, 123, 456),
+    );
+    expect(handover.cancellation!.reason, 'A new plan replaces this handover.');
+    expect(handover.note, 'Original note');
+    expect(handover.pendingTaskSnapshot!.single.title, 'Original task');
+    expect(
+      handover.pendingTaskSnapshot!.single.assignedCaregiverId,
+      'recipient',
+    );
+    expect(state.tasks, isEmpty);
+  });
+  test(
+    'pre-cancellation document still restores pending and acknowledged history',
+    () {
+      final data = document();
+      expect(
+        SupabaseCareRepository.decodeCircle(data).handovers.single.cancellation,
+        isNull,
+      );
+      final record = (data['handovers'] as List).single as Map<String, dynamic>;
+      record['acknowledged_at'] = null;
+      record['acknowledged_by'] = null;
+      final handover = SupabaseCareRepository.decodeCircle(data)
+          .handovers
+          .single;
+      expect(handover.isAwaiting, isTrue);
+      expect(handover.cancellation, isNull);
+    },
+  );
+  test('restoration retains immutable snapshot and acknowledgment after task deletion', () {
+    final data = document()..['tasks'] = [];
+    final state = SupabaseCareRepository.decodeCircle(data);
+    expect(state.tasks, isEmpty);
+    final handover = state.handovers.single;
+    expect(handover.pendingTaskSnapshot!.single.id, 'task');
+    expect(handover.pendingTaskSnapshot!.single.title, 'Original task');
+    expect(handover.acknowledgment!.caregiverId, 'recipient');
+    expect(
+      handover.acknowledgment!.recordedAt.toUtc(),
+      DateTime.utc(2030, 1, 2, 2, 0, 0, 222, 333),
+    );
   });
 }

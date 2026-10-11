@@ -27,7 +27,7 @@ class _HandoverEditorPageState extends State<HandoverEditorPage> {
   }
 
   Future<void> _submit() async {
-    if (_submitted) return;
+    if (_submitted || _formKey.currentState == null) return;
     final invalid = _formKey.currentState!.validateGranularly();
     if (invalid.isNotEmpty) {
       await Scrollable.ensureVisible(
@@ -39,16 +39,23 @@ class _HandoverEditorPageState extends State<HandoverEditorPage> {
     }
     FocusScope.of(context).unfocus();
     setState(() => _submitted = true);
-    final success = await widget.session.sendHandover(
+    final savedId = await widget.session.sendHandover(
       note: _noteController.text,
       receivingCaregiverId: _recipientId!,
     );
     if (!mounted) return;
-    if (!success) {
+    if (savedId == null) {
       setState(() => _submitted = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Handover was not confirmed sent. Check the message above and refresh care data before trying again.',
+          ),
+        ),
+      );
       return;
     }
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(savedId);
   }
 
   @override

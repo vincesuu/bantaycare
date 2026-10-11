@@ -21,6 +21,17 @@ class CareRecord {
   final DateTime recordedAt;
 }
 
+class HandoverCancellation {
+  const HandoverCancellation({
+    required this.caregiverId,
+    required this.recordedAt,
+    required this.reason,
+  });
+  final String caregiverId;
+  final DateTime recordedAt;
+  final String reason;
+}
+
 class CareTask {
   const CareTask({
     required this.id,
@@ -59,6 +70,7 @@ class Handover {
     required this.writtenAt,
     required List<CareTask>? pendingTaskSnapshot,
     this.acknowledgment,
+    this.cancellation,
   }) : pendingTaskSnapshot = pendingTaskSnapshot == null
            ? null
            : List.unmodifiable(pendingTaskSnapshot);
@@ -72,14 +84,33 @@ class Handover {
   /// Null only for migrated handovers whose original snapshot was not stored.
   final List<CareTask>? pendingTaskSnapshot;
   final CareRecord? acknowledgment;
+  final HandoverCancellation? cancellation;
+  bool get isAwaiting => acknowledgment == null && cancellation == null;
+  bool get isCanceled => cancellation != null;
 
-  Handover acknowledge(CareRecord record) => Handover(
-    id: id,
-    outgoingCaregiverId: outgoingCaregiverId,
-    incomingCaregiverId: incomingCaregiverId,
-    note: note,
-    writtenAt: writtenAt,
-    pendingTaskSnapshot: pendingTaskSnapshot,
-    acknowledgment: record,
-  );
+  Handover acknowledge(CareRecord record) {
+    if (!isAwaiting) throw StateError('Handover is already resolved.');
+    return Handover(
+      id: id,
+      outgoingCaregiverId: outgoingCaregiverId,
+      incomingCaregiverId: incomingCaregiverId,
+      note: note,
+      writtenAt: writtenAt,
+      pendingTaskSnapshot: pendingTaskSnapshot,
+      acknowledgment: record,
+    );
+  }
+
+  Handover cancel(HandoverCancellation record) {
+    if (!isAwaiting) throw StateError('Handover is already resolved.');
+    return Handover(
+      id: id,
+      outgoingCaregiverId: outgoingCaregiverId,
+      incomingCaregiverId: incomingCaregiverId,
+      note: note,
+      writtenAt: writtenAt,
+      pendingTaskSnapshot: pendingTaskSnapshot,
+      cancellation: record,
+    );
+  }
 }

@@ -89,9 +89,29 @@ class FakeCloudRepository implements CloudRepository {
   bool failRead = false;
   int readCount = 0;
   int completionCalls = 0;
+  int deletionCalls = 0;
   int acknowledgmentCalls = 0;
+  int handoverCalls = 0;
+  int cancellationCalls = 0;
   int redemptionCalls = 0;
   Completer<CircleData>? pendingRead;
+  final subscriptions = <FakeCircleSubscription>[];
+  @override
+  CircleSubscription watchCircle(
+    String circleId, {
+    required void Function(CircleUpdate update) onUpdate,
+    required void Function(CircleConnection connection) onConnection,
+  }) {
+    final subscription = FakeCircleSubscription(
+      userId: userId,
+      circleId: circleId,
+      onUpdate: onUpdate,
+      onConnection: onConnection,
+    );
+    subscriptions.add(subscription);
+    return subscription;
+  }
+
   CircleData data = CircleData(
     patient: const Patient(id: 'patient', name: 'Test Patient', about: ''),
     members: const [
@@ -205,12 +225,71 @@ class FakeCloudRepository implements CloudRepository {
   }
 
   @override
-  Future<void> sendHandover(
+  Future<void> deleteTask(String circleId, String id) async {
+    deletionCalls++;
+    _write();
+    if (!joined ||
+        circleId != 'circle' ||
+        !data.members.any((m) => m.id == userId) ||
+        (userId != data.patient.id && role != 'caregiver')) {
+      throw const CloudRuleFailure(
+        'You do not have access to this care circle.',
+      );
+    }
+    if (!data.tasks.any((t) => t.id == id && !t.isComplete)) {
+      throw const CloudRuleFailure(
+        'This task is missing or already complete. Refresh your care data.',
+      );
+    }
+    data = CircleData(
+      patient: data.patient,
+      members: data.members,
+      tasks: data.tasks.where((t) => t.id != id).toList(),
+      handovers: data.handovers,
+    );
+  }
+
+  @override
+  Future<String> sendHandover(
     String circleId,
     String recipientId,
     String note,
   ) async {
+    handoverCalls++;
     _write();
+    if (!joined ||
+        circleId != 'circle' ||
+        role != 'caregiver' ||
+        !data.members.any((m) => m.id == userId) ||
+        recipientId == userId ||
+        !data.members.any(
+          (m) => m.id == recipientId && m.role == 'caregiver',
+        )) {
+      throw const CloudRuleFailure(
+        'Choose a different caregiver in this care circle.',
+      );
+    }
+    if (note.trim().isEmpty) {
+      throw const CloudRuleFailure('Enter a handover note.');
+    }
+    final id = 'server-handover-$handoverCalls';
+    data = CircleData(
+      patient: data.patient,
+      members: data.members,
+      tasks: data.tasks,
+      handovers: [
+        Handover(
+          id: id,
+          outgoingCaregiverId: userId,
+          incomingCaregiverId: recipientId,
+          note: note.trim(),
+          writtenAt: DateTime.utc(2030, 1, 2),
+          pendingTaskSnapshot: data.tasks.where((t) => !t.isComplete).toList(),
+        ),
+        ...data.handovers,
+      ],
+    );
+    return id;
   }
 
   @override
@@ -218,7 +297,7 @@ class FakeCloudRepository implements CloudRepository {
     _write();
     acknowledgmentCalls++;
     final h = data.handovers.firstWhere((h) => h.id == id);
-    if (h.incomingCaregiverId != userId || h.acknowledgment != null) {
+    if (h.incomingCaregiverId != userId || !h.isAwaiting) {
       throw StateError('Recipient only');
     }
     data = CircleData(
@@ -226,10 +305,77 @@ class FakeCloudRepository implements CloudRepository {
       members: data.members,
       tasks: data.tasks,
       handovers: [
-        h.acknowledge(
-          CareRecord(caregiverId: userId, recordedAt: DateTime.utc(2030, 1, 2)),
-        ),
+        for (final record in data.handovers)
+          if (record.id == id)
+            record.acknowledge(
+              CareRecord(
+                caregiverId: userId,
+                recordedAt: DateTime.utc(2030, 1, 2),
+              ),
+            )
+          else
+            record,
       ],
     );
+  }
+
+  @override
+  Future<void> cancelHandover(String circleId, String id, String reason) async {
+    cancellationCalls++;
+    _write();
+    if (!joined ||
+        circleId != 'circle' ||
+        !data.members.any((m) => m.id == userId)) {
+      throw const CloudRuleFailure(
+        'You do not have access to this care circle.',
+      );
+    }
+    final h = data.handovers.where((h) => h.id == id).firstOrNull;
+    if (h == null || h.outgoingCaregiverId != userId || !h.isAwaiting) {
+      throw const CloudRuleFailure(
+        'Only the sender can cancel an awaiting handover. It may already be acknowledged or canceled.',
+      );
+    }
+    if (reason.trim().isEmpty) {
+      throw const CloudRuleFailure('Enter a cancellation reason.');
+    }
+    data = CircleData(
+      patient: data.patient,
+      members: data.members,
+      tasks: data.tasks,
+      handovers: [
+        for (final record in data.handovers)
+          if (record.id == id)
+            record.cancel(
+              HandoverCancellation(
+                caregiverId: userId,
+                recordedAt: DateTime.utc(2030, 1, 2, 3, 4, 5, 123, 456),
+                reason: reason.trim(),
+              ),
+            )
+          else
+            record,
+      ],
+    );
+  }
+}
+
+class FakeCircleSubscription implements CircleSubscription {
+  FakeCircleSubscription({
+    required this.userId,
+    required this.circleId,
+    required this.onUpdate,
+    required this.onConnection,
+  });
+  final String userId;
+  final String circleId;
+  final void Function(CircleUpdate) onUpdate;
+  final void Function(CircleConnection) onConnection;
+  bool closed = false;
+  int closeCalls = 0;
+  @override
+  Future<void> close() async {
+    closed = true;
+    closeCalls++;
   }
 }

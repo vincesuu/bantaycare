@@ -10,6 +10,7 @@ import '../../shared/widgets/care_page.dart';
 import '../../shared/widgets/care_unavailable_page.dart';
 import '../../shared/widgets/session_storage_status.dart';
 import 'widgets/handover_record_summary.dart';
+import 'widgets/cancel_handover_dialog.dart';
 
 class HandoverDetailPage extends StatelessWidget {
   const HandoverDetailPage({
@@ -20,6 +21,28 @@ class HandoverDetailPage extends StatelessWidget {
   final CareState session;
   final String handoverId;
 
+  Future<void> _cancel(BuildContext context, Handover handover) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => CancelHandoverDialog(
+        handover: handover,
+        recipientName: session.caregiverById(handover.incomingCaregiverId).name,
+      ),
+    );
+    if (reason == null || !context.mounted) return;
+    final canceled = await session.cancelHandover(handover.id, reason: reason);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            canceled ? 'Handover canceled.' : 'Cancellation was not confirmed. The handover may have changed. Check the message and refresh care data.',
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
@@ -28,8 +51,43 @@ class HandoverDetailPage extends StatelessWidget {
       final handover = session.handoverById(handoverId);
       final snapshot = handover.pendingTaskSnapshot;
       final currentById = {for (final task in session.tasks) task.id: task};
+      final showCancellation =
+          !session.isDemo &&
+          handover.isAwaiting &&
+          handover.outgoingCaregiverId == session.activeCaregiver.id;
       return Scaffold(
         appBar: AppBar(title: const Text('Handover details')),
+        // Keep the sender's action visible independently of note/snapshot length.
+        // Transient loading/save errors disable it without hiding it; terminal
+        // status or lost membership removes it through the session rebuild.
+        bottomNavigationBar: showCancellation
+            ? DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: CareTokens.surface,
+                  border: Border(top: BorderSide(color: CareTokens.border)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.fromLTRB(
+                    CareTokens.inset,
+                    12,
+                    CareTokens.inset,
+                    12,
+                  ),
+                  child: OutlinedButton.icon(
+                    key: ValueKey('cancel-handover-${handover.id}'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    onPressed: session.canCancelHandover(handover.id)
+                        ? () => _cancel(context, handover)
+                        : null,
+                    icon: const Icon(Icons.cancel_outlined),
+                    label: const Text('Cancel handover'),
+                  ),
+                ),
+              )
+            : null,
         body: SafeArea(
           child: CarePage(
             children: [
@@ -43,10 +101,11 @@ class HandoverDetailPage extends StatelessWidget {
               const SizedBox(height: 24),
               const CareHeading(
                 'Pending tasks when sent',
+                subtitle: 'Original task snapshot',
                 icon: Icons.lock_outline,
               ),
               const Text(
-                'Original snapshot. Later edits and completions do not change these details.',
+                'Original snapshot. Later edits, completions, and deletions do not change these details.',
               ),
               const SizedBox(height: 8),
               if (snapshot == null)
@@ -88,8 +147,27 @@ class HandoverDetailPage extends StatelessWidget {
                       status: current.isComplete ? 'Completed' : 'Pending',
                     )
                   else
-                    Text(
-                      '${original.title}: no longer available in the current task list.',
+                    CarePanel(
+                      key: ValueKey('current-${original.id}'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            original.title,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: CareTokens.small),
+                          const CareStatusChip(
+                            label: 'Task deleted',
+                            tone: CareTone.neutral,
+                            icon: Icons.delete_outline,
+                          ),
+                          const SizedBox(height: CareTokens.small),
+                          const Text(
+                            'The original task details are preserved in the snapshot above.',
+                          ),
+                        ],
+                      ),
                     ),
                   const SizedBox(height: CareTokens.medium),
                 ],
@@ -113,6 +191,15 @@ class _TaskDetails extends StatelessWidget {
   final CareState session;
   final String status;
   final bool isSnapshot;
+
+  String get _assignmentLabel {
+    final assignee = session.caregivers
+        .where((caregiver) => caregiver.id == task.assignedCaregiverId)
+        .firstOrNull;
+    return assignee == null
+        ? 'Assigned caregiver: name unavailable'
+        : 'Assigned to ${assignee.name}';
+  }
 
   @override
   Widget build(BuildContext context) => CarePanel(
@@ -140,9 +227,7 @@ class _TaskDetails extends StatelessWidget {
         ),
         const SizedBox(height: CareTokens.medium),
         Text(timestampLabel(task.scheduledAt)),
-        Text(
-          'Assigned to ${session.caregiverById(task.assignedCaregiverId).name}',
-        ),
+        Text(_assignmentLabel),
         if (task.details.isNotEmpty) Text(task.details),
         if (task.completion case final CareRecord completion)
           Text(

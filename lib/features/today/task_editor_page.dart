@@ -8,12 +8,19 @@ import '../../shared/state/care_state.dart';
 import '../../shared/widgets/care_page.dart';
 import '../../shared/widgets/care_unavailable_page.dart';
 import '../../shared/widgets/session_storage_status.dart';
+import 'task_deleted_page.dart';
 
 class TaskEditorPage extends StatefulWidget {
-  const TaskEditorPage({super.key, required this.session, this.task});
+  const TaskEditorPage({
+    super.key,
+    required this.session,
+    this.task,
+    this.initialDate,
+  });
 
   final CareState session;
   final CareTask? task;
+  final DateTime? initialDate;
 
   @override
   State<TaskEditorPage> createState() => _TaskEditorPageState();
@@ -36,16 +43,16 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
   void initState() {
     super.initState();
     final task = widget.task;
-    _selectedDate = task?.scheduledAt.toLocal();
+    _selectedDate = calendarDate(
+      task?.scheduledAt ?? widget.initialDate ?? widget.session.date,
+    );
     _selectedTime = task == null
         ? null
         : TimeOfDay.fromDateTime(task.scheduledAt.toLocal());
     _selectedCaregiverId = task?.assignedCaregiverId;
     _titleController = TextEditingController(text: task?.title ?? '');
     _instructionsController = TextEditingController(text: task?.details ?? '');
-    _dateController = TextEditingController(
-      text: task == null ? '' : dateLabel(task.scheduledAt.toLocal()),
-    );
+    _dateController = TextEditingController(text: dateLabel(_selectedDate!));
     _timeController = TextEditingController(
       text: task == null ? '' : timeLabel(task.scheduledAt.toLocal()),
     );
@@ -91,7 +98,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
   }
 
   Future<void> _save() async {
-    if (_isSaving) return;
+    if (_isSaving || _formKey.currentState == null) return;
     final invalidFields = _formKey.currentState!.validateGranularly();
     if (invalidFields.isNotEmpty) {
       await Scrollable.ensureVisible(
@@ -138,9 +145,16 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.session,
-    builder: (context, _) => widget.session.isLoaded
-        ? _buildForm(context)
-        : CareUnavailablePage(session: widget.session),
+    builder: (context, _) {
+      if (!widget.session.isLoaded) {
+        return CareUnavailablePage(session: widget.session);
+      }
+      if (_isEditing &&
+          !widget.session.tasks.any((t) => t.id == widget.task!.id)) {
+        return TaskDeletedPage(session: widget.session);
+      }
+      return _buildForm(context);
+    },
   );
 
   Widget _buildForm(BuildContext context) {

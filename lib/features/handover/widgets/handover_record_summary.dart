@@ -11,15 +11,18 @@ class HandoverRecordSummary extends StatelessWidget {
     super.key,
     required this.session,
     required this.handover,
+    this.onOpen,
   });
   final CareState session;
   final Handover handover;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
     final outgoing = session.caregiverById(handover.outgoingCaregiverId);
     final incoming = session.caregiverById(handover.incomingCaregiverId);
     final acknowledgment = handover.acknowledgment;
+    final cancellation = handover.cancellation;
     final canAcknowledge = session.canAcknowledge(handover.id);
     return CarePanel(
       child: Column(
@@ -28,20 +31,28 @@ class HandoverRecordSummary extends StatelessWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: CareStatusChip(
-              label: acknowledgment == null
+              label: cancellation != null
+                  ? 'Canceled'
+                  : acknowledgment == null
                   ? 'Needs review'
                   : 'Read and acknowledged',
-              tone: acknowledgment == null
+              tone: cancellation != null
+                  ? CareTone.neutral
+                  : acknowledgment == null
                   ? CareTone.warning
                   : CareTone.success,
-              icon: acknowledgment == null
+              icon: cancellation != null
+                  ? Icons.cancel_outlined
+                  : acknowledgment == null
                   ? Icons.mark_email_unread_outlined
                   : Icons.check_circle_outline,
             ),
           ),
           const SizedBox(height: 10),
           Text(
-            acknowledgment == null
+            cancellation != null
+                ? 'Handover canceled'
+                : acknowledgment == null
                 ? 'Awaiting acknowledgment'
                 : 'Handover acknowledged',
             style: Theme.of(context).textTheme.titleLarge,
@@ -77,12 +88,37 @@ class HandoverRecordSummary extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(handover.note, style: Theme.of(context).textTheme.bodyLarge),
+          if (onOpen != null) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: ValueKey('open-handover-${handover.id}'),
+              onPressed: onOpen,
+              icon: const Icon(Icons.open_in_new_outlined, size: 20),
+              label: const Text('View handover details'),
+            ),
+          ],
           const Divider(height: 24),
-          const Text(
-            'Acknowledging confirms you have read this handover. Complete tasks separately in Today.',
-          ),
+          if (cancellation == null)
+            const Text(
+              'Acknowledging confirms you have read this handover. Complete tasks separately in Today.',
+            ),
           const SizedBox(height: 12),
-          if (acknowledgment != null)
+          if (cancellation != null) ...[
+            const CareHeading(
+              'Cancellation reason',
+              icon: Icons.cancel_outlined,
+            ),
+            const SizedBox(height: 8),
+            Text(cancellation.reason),
+            const SizedBox(height: 12),
+            Text(
+              'Canceled by ${session.caregiverById(cancellation.caregiverId).name}\n${timestampLabel(cancellation.recordedAt)}',
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'The original handover and task snapshot are preserved. Tasks keep their own status.',
+            ),
+          ] else if (acknowledgment != null)
             Text(
               'Acknowledged by ${session.caregiverById(acknowledgment.caregiverId).name}\n${timestampLabel(acknowledgment.recordedAt)}',
             )

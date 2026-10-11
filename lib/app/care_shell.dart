@@ -213,6 +213,7 @@ class _CareShellState extends State<CareShell> with WidgetsBindingObserver {
                     _session.isSaving ||
                     _session.isResetting ||
                     _session.saveError != null ||
+                    _session.realtimeError != null ||
                     _session.resetError != null)
                   ConstrainedBox(
                     constraints: BoxConstraints(

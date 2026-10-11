@@ -41,6 +41,19 @@ class CircleInvite {
   final DateTime expiresAt;
 }
 
+enum CircleConnection { connected, disconnected }
+
+/// An invalidation hint, never a replacement for a membership-checked read.
+class CircleUpdate {
+  const CircleUpdate(this.circleId, {this.membershipRevoked = false});
+  final String circleId;
+  final bool membershipRevoked;
+}
+
+abstract class CircleSubscription {
+  Future<void> close();
+}
+
 /// Commands, rather than whole-document uploads, preserve server authority.
 abstract class CloudRepository {
   Future<AccountProfile> profile();
@@ -49,6 +62,11 @@ abstract class CloudRepository {
   Future<String> redeemInvite(String code);
   Future<CircleInvite> createInvite(String circleId);
   Future<CircleData> readCircle(String circleId);
+  CircleSubscription watchCircle(
+    String circleId, {
+    required void Function(CircleUpdate update) onUpdate,
+    required void Function(CircleConnection connection) onConnection,
+  });
   Future<String> saveTask(
     String circleId, {
     String? id,
@@ -58,6 +76,8 @@ abstract class CloudRepository {
     required String assignedCaregiverId,
   });
   Future<void> completeTask(String circleId, String id);
-  Future<void> sendHandover(String circleId, String recipientId, String note);
+  Future<void> deleteTask(String circleId, String id);
+  Future<String> sendHandover(String circleId, String recipientId, String note);
   Future<void> acknowledge(String circleId, String id);
+  Future<void> cancelHandover(String circleId, String id, String reason);
 }

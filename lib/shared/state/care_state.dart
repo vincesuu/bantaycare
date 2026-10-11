@@ -11,6 +11,7 @@ abstract class CareState extends ChangeNotifier {
   bool get isSaving;
   String? get loadError;
   String? get saveError;
+  String? get realtimeError => null;
   Patient get patient;
   List<Caregiver> get caregivers;
   List<CareTask> get tasks;
@@ -33,11 +34,18 @@ abstract class CareState extends ChangeNotifier {
     required String assignedCaregiverId,
   });
   Future<bool> recordCompletion(String id);
-  Future<bool> sendHandover({
+  bool canDeleteTask(String id) => false;
+  Future<bool> deleteTask(String id) async => false;
+
+  /// Returns the saved record's ID after confirmation, or null on failure.
+  Future<String?> sendHandover({
     required String note,
     required String receivingCaregiverId,
   });
   Future<bool> recordAcknowledgment(String id);
+  bool canCancelHandover(String id) => false;
+  Future<bool> cancelHandover(String id, {required String reason}) async =>
+      false;
 
   // Legacy demo controls are never shown by authenticated routes.
   bool get isResetting => false;

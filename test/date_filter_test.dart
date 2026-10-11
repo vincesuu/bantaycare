@@ -91,8 +91,8 @@ void main() {
       await _tap(tester, find.byKey(const ValueKey('day-2026-10-10')));
       expect(_visibleActivities(tester), ['Yesterday check-in']);
       expect(find.text('Overdue'), findsOneWidget);
-      await _tap(tester, find.byKey(const ValueKey('next-week')));
-      await _tap(tester, find.byKey(const ValueKey('day-2026-10-12')));
+      await _tap(tester, find.byKey(const ValueKey('next-day')));
+      await _tap(tester, find.byKey(const ValueKey('next-day')));
       expect(_visibleActivities(tester), [
         'Local midnight activity',
         'Tomorrow reading',
@@ -111,14 +111,17 @@ void main() {
   );
 
   testWidgets(
-    'empty dates have an add action and previous week returns to the selected weekday',
+    'day controls cross weeks and empty dates keep a working add action',
     (tester) async {
       await _start(tester, await _repository());
-      await _tap(tester, find.byKey(const ValueKey('next-week')));
+      await _tap(tester, find.byKey(const ValueKey('next-day')));
+      await _tap(tester, find.byKey(const ValueKey('next-day')));
       expect(_visibleActivities(tester), isEmpty);
       expect(find.byKey(const ValueKey('empty-activities')), findsOneWidget);
-      expect(find.textContaining('18 Oct 2026. Add a task'), findsOneWidget);
-      await _tap(tester, find.byKey(const ValueKey('previous-week')));
+      expect(find.textContaining('13 Oct 2026. Add a task'), findsOneWidget);
+      await _tap(tester, find.byKey(const ValueKey('previous-day')));
+      expect(_visibleActivities(tester), hasLength(2));
+      await _tap(tester, find.byKey(const ValueKey('previous-day')));
       expect(_visibleActivities(tester), hasLength(4));
       await _tap(tester, find.byKey(const ValueKey('day-2026-10-09')));
       expect(_visibleActivities(tester), isEmpty);
@@ -150,14 +153,14 @@ void main() {
   });
 
   testWidgets(
-    'overdue action finds past care and details complete it independently of handover',
+    'overdue panel opens details and completes care independently of the selected date and handover',
     (tester) async {
       final repository = await _repository();
       await _start(tester, repository);
       expect(find.text('2 overdue tasks · View'), findsOneWidget);
       await _tap(tester, find.byKey(const ValueKey('view-overdue')));
-      expect(_visibleActivities(tester), ['Yesterday check-in']);
-      await _tap(tester, find.byKey(const ValueKey('details-task-1')));
+      expect(_visibleActivities(tester), hasLength(4));
+      await _tap(tester, find.byKey(const ValueKey('overdue-task-1')));
       expect(find.text('Task details'), findsOneWidget);
       expect(find.text('No additional instructions.'), findsOneWidget);
       await _tap(tester, find.byKey(const ValueKey('detail-complete-task-1')));
@@ -168,6 +171,8 @@ void main() {
       );
       expect(find.byKey(const ValueKey('detail-edit-task-1')), findsNothing);
       await _tap(tester, find.byTooltip('Back'));
+      expect(find.byKey(const ValueKey('overdue-task-1')), findsNothing);
+      await _tap(tester, find.byKey(const ValueKey('previous-day')));
       expect(_visibleActivities(tester), ['Yesterday check-in']);
       final saved = (await repository.load())!;
       final task = saved.tasks.firstWhere((task) => task.id == 'task-1');

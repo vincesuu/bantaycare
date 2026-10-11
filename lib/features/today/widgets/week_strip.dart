@@ -7,12 +7,12 @@ class WeekStrip extends StatefulWidget {
   const WeekStrip({
     super.key,
     required this.selectedDate,
-    required this.today,
+    required this.onToday,
     required this.taskDates,
     required this.onSelected,
   });
   final DateTime selectedDate;
-  final DateTime today;
+  final VoidCallback onToday;
   final Set<DateTime> taskDates;
   final ValueChanged<DateTime> onSelected;
 
@@ -23,7 +23,6 @@ class WeekStrip extends StatefulWidget {
 class _WeekStripState extends State<WeekStrip> {
   final _scrollController = ScrollController();
   DateTime get selectedDate => widget.selectedDate;
-  DateTime get today => widget.today;
   Set<DateTime> get taskDates => widget.taskDates;
   ValueChanged<DateTime> get onSelected => widget.onSelected;
 
@@ -92,30 +91,30 @@ class _WeekStripState extends State<WeekStrip> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  key: const ValueKey('previous-week'),
-                  tooltip: 'Previous week',
+                  key: const ValueKey('previous-day'),
+                  tooltip: 'Previous day',
                   onPressed: () => onSelected(
                     DateTime(
                       selectedDate.year,
                       selectedDate.month,
-                      selectedDate.day - 7,
+                      selectedDate.day - 1,
                     ),
                   ),
                   icon: const Icon(Icons.chevron_left, size: 20),
                 ),
                 TextButton(
                   key: const ValueKey('select-today'),
-                  onPressed: () => onSelected(calendarDate(today)),
+                  onPressed: widget.onToday,
                   child: const Text('Today'),
                 ),
                 IconButton(
-                  key: const ValueKey('next-week'),
-                  tooltip: 'Next week',
+                  key: const ValueKey('next-day'),
+                  tooltip: 'Next day',
                   onPressed: () => onSelected(
                     DateTime(
                       selectedDate.year,
                       selectedDate.month,
-                      selectedDate.day + 7,
+                      selectedDate.day + 1,
                     ),
                   ),
                   icon: const Icon(Icons.chevron_right, size: 20),

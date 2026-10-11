@@ -49,12 +49,16 @@ class CareSession extends CareState {
   }
 
   @override
-  Future<bool> sendHandover({
+  Future<String?> sendHandover({
     required String note,
     required String receivingCaregiverId,
   }) async {
-    createHandover(note: note, receivingCaregiverId: receivingCaregiverId);
-    return true;
+    final record = createHandover(
+      note: note,
+      receivingCaregiverId: receivingCaregiverId,
+    );
+    await savePendingChanges();
+    return hasUnsavedChanges ? null : record.id;
   }
 
   @override
@@ -142,7 +146,7 @@ class CareSession extends CareState {
     (item) =>
         item.id == id &&
         item.incomingCaregiverId == _activeCaregiverId &&
-        item.acknowledgment == null,
+        item.isAwaiting,
   );
 
   @override

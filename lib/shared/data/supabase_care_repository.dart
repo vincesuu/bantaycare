@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/care_models.dart';
@@ -7,6 +9,7 @@ class SupabaseCareRepository implements CloudRepository {
   SupabaseCareRepository(this.client, this.userId);
   final SupabaseClient client;
   final String userId;
+  static int _watchId = 0;
 
   void _checkIdentity() {
     if (client.auth.currentUser?.id != userId) {
@@ -17,7 +20,9 @@ class SupabaseCareRepository implements CloudRepository {
   Future<dynamic> _rpc(String name, Map<String, dynamic> params) async {
     _checkIdentity();
     try {
-      return await client.rpc(name, params: params);
+      final result = await client.rpc(name, params: params);
+      _checkIdentity();
+      return result;
     } on PostgrestException catch (error) {
       if (error.code == 'P0001' || error.code == '42501') {
         throw CloudRuleFailure(error.message);
@@ -34,6 +39,7 @@ class SupabaseCareRepository implements CloudRepository {
         .select()
         .eq('id', userId)
         .single();
+    _checkIdentity();
     return AccountProfile(
       id: row['id'],
       name: row['display_name'],
@@ -48,6 +54,7 @@ class SupabaseCareRepository implements CloudRepository {
         .from('care_circles')
         .select('id, profiles!patient_id(display_name)')
         .order('created_at');
+    _checkIdentity();
     return rows
         .map(
           (row) => CircleSummary(
@@ -77,6 +84,75 @@ class SupabaseCareRepository implements CloudRepository {
   Future<CircleData> readCircle(String circleId) async {
     final data = await _rpc('read_care_circle', {'p_circle_id': circleId});
     return decodeCircle(data as Map<String, dynamic>);
+  }
+
+  @override
+  CircleSubscription watchCircle(
+    String circleId, {
+    required void Function(CircleUpdate update) onUpdate,
+    required void Function(CircleConnection connection) onConnection,
+  }) {
+    _checkIdentity();
+    final channel = client.channel(
+      'care-circle:$userId:$circleId:${++_watchId}',
+    );
+    final subscription = _SupabaseCircleSubscription(client, channel);
+    bool active() =>
+        !subscription.closed && client.auth.currentUser?.id == userId;
+    // INSERT/UPDATE signals also cover membership DELETE, without subscribing
+    // to raw DELETE events (whose RLS/old-row semantics differ from SELECT).
+    for (final event in [
+      PostgresChangeEvent.insert,
+      PostgresChangeEvent.update,
+    ]) {
+      channel.onPostgresChanges(
+        event: event,
+        schema: 'public',
+        table: 'care_circle_updates',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'circle_id',
+          value: circleId,
+        ),
+        callback: (payload) {
+          final row = payload.newRecord;
+          if (!active() ||
+              row['circle_id'] != circleId ||
+              row['user_id'] != userId) {
+            return;
+          }
+          onUpdate(
+            CircleUpdate(
+              circleId,
+              membershipRevoked: row['is_member'] == false,
+            ),
+          );
+        },
+      );
+    }
+    // A channel can join before Postgres replication is ready. Cover that gap.
+    channel.onSystemEvents((payload) {
+      if (active() &&
+          payload is Map &&
+          payload['extension'] == 'postgres_changes' &&
+          payload['status'] == 'ok') {
+        onConnection(CircleConnection.connected);
+      }
+    });
+    try {
+      channel.subscribe((status, error) {
+        if (!active()) return;
+        onConnection(
+          status == RealtimeSubscribeStatus.subscribed
+              ? CircleConnection.connected
+              : CircleConnection.disconnected,
+        );
+      });
+    } catch (_) {
+      unawaited(subscription.close());
+      rethrow;
+    }
+    return subscription;
   }
 
   static CircleData decodeCircle(Map<String, dynamic> data) {
@@ -129,6 +205,13 @@ class SupabaseCareRepository implements CloudRepository {
                       recordedAt: DateTime.parse(h['acknowledged_at'])
                           .toLocal(),
                     ),
+              cancellation: h['canceled_at'] == null
+                  ? null
+                  : HandoverCancellation(
+                      caregiverId: h['canceled_by'],
+                      recordedAt: DateTime.parse(h['canceled_at']).toLocal(),
+                      reason: h['cancellation_reason'],
+                    ),
             ),
           )
           .toList(),
@@ -160,17 +243,20 @@ class SupabaseCareRepository implements CloudRepository {
   }
 
   @override
-  Future<void> sendHandover(
+  Future<void> deleteTask(String circleId, String id) async {
+    await _rpc('delete_care_task', {'p_circle_id': circleId, 'p_task_id': id});
+  }
+
+  @override
+  Future<String> sendHandover(
     String circleId,
     String recipientId,
     String note,
-  ) async {
-    await _rpc('send_care_handover', {
-      'p_circle_id': circleId,
-      'p_recipient_id': recipientId,
-      'p_note': note.trim(),
-    });
-  }
+  ) async => await _rpc('send_care_handover', {
+    'p_circle_id': circleId,
+    'p_recipient_id': recipientId,
+    'p_note': note.trim(),
+  }) as String;
 
   @override
   Future<void> acknowledge(String circleId, String id) async {
@@ -178,5 +264,32 @@ class SupabaseCareRepository implements CloudRepository {
       'p_circle_id': circleId,
       'p_handover_id': id,
     });
+  }
+
+  @override
+  Future<void> cancelHandover(String circleId, String id, String reason) async {
+    await _rpc('cancel_care_handover', {
+      'p_circle_id': circleId,
+      'p_handover_id': id,
+      'p_reason': reason.trim(),
+    });
+  }
+}
+
+class _SupabaseCircleSubscription implements CircleSubscription {
+  _SupabaseCircleSubscription(this.client, this.channel);
+  final SupabaseClient client;
+  final RealtimeChannel channel;
+  bool closed = false;
+
+  @override
+  Future<void> close() async {
+    if (closed) return;
+    closed = true; // Suppress callbacks before waiting for the socket to leave.
+    try {
+      await client.removeChannel(channel);
+    } catch (_) {
+      // A disconnected socket may fail to leave. This handle stays invalid.
+    }
   }
 }

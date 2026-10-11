@@ -3,6 +3,9 @@ import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
+import { verifyRealtimeUpgrade } from './realtime_upgrade.mjs';
+import { verifyTaskDeletionUpgrade } from './task_deletion_upgrade.mjs';
+import { verifyHandoverCancellationUpgrade } from './handover_cancellation_upgrade.mjs';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { pgtap } from '@electric-sql/pglite-pgtap';
 
@@ -22,7 +25,10 @@ try {
     grant execute on function auth.uid() to anon, authenticated;
   `);
   for (const name of (await readdir(path.join(root,'supabase/migrations'))).filter(n=>n.endsWith('.sql')).sort()) {
-    await db.exec(await readFile(path.join(root,'supabase/migrations',name),'utf8'));
+    const migration = await readFile(path.join(root,'supabase/migrations',name),'utf8');
+    if (name === '20261011000400_task_deletion.sql') await verifyTaskDeletionUpgrade(db, migration);
+    if (name === '20261011000500_handover_cancellation.sql') await verifyHandoverCancellationUpgrade(db, migration);
+    await db.exec(migration);
     console.log(`Applied ${name}`);
   }
   for (const name of (await readdir(path.join(root,'supabase/tests'))).filter(n=>n.endsWith('.sql')).sort()) {
@@ -35,6 +41,8 @@ try {
       }
     }
   }
+  await verifyRealtimeUpgrade(db, await readFile(path.join(root,
+    'supabase/migrations/20261011000300_realtime.sql'), 'utf8'));
 } catch (error) {
   console.error(error.message);
   if (error.where) console.error(error.where);

@@ -14,7 +14,8 @@ class SessionStorageStatus extends StatelessWidget {
     return ListenableBuilder(
       listenable: session,
       builder: (context, child) {
-        final error = session.resetError ?? session.saveError;
+        final error =
+            session.resetError ?? session.saveError ?? session.realtimeError;
         final busy =
             session.isLoading || session.isSaving || session.isResetting;
         if (error == null && !busy) return const SizedBox.shrink();

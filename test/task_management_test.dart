@@ -88,7 +88,8 @@ void main() {
       await _save(tester);
 
       expect(find.text('Enter a task title.'), findsOneWidget);
-      expect(find.text('Choose a scheduled date.'), findsOneWidget);
+      expect(find.text('11 Oct 2026'), findsOneWidget);
+      expect(find.text('Choose a scheduled date.'), findsNothing);
       expect(find.text('Choose a scheduled time.'), findsOneWidget);
       expect(find.text('Choose an assigned caregiver.'), findsOneWidget);
 
