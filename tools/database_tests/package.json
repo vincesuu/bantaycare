@@ -1,0 +1,9 @@
+{
+  "name": "bantaycare-database-tests",
+  "private": true,
+  "scripts": { "test": "node run.mjs" },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.8",
+    "@electric-sql/pglite-pgtap": "^0.0.9"
+  }
+}

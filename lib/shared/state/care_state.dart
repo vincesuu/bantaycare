@@ -1,0 +1,52 @@
+import 'package:flutter/foundation.dart';
+
+import '../models/care_models.dart';
+
+/// UI contract shared by the isolated legacy demo and authenticated cloud state.
+abstract class CareState extends ChangeNotifier {
+  bool get isDemo => false;
+  DateTime get date;
+  bool get isLoaded;
+  bool get isLoading;
+  bool get isSaving;
+  String? get loadError;
+  String? get saveError;
+  Patient get patient;
+  List<Caregiver> get caregivers;
+  List<CareTask> get tasks;
+  List<CareTask> get pendingTasks;
+  List<Handover> get handovers;
+  Caregiver get activeCaregiver;
+  Caregiver caregiverById(String id);
+  Handover handoverById(String id);
+  bool canAcknowledge(String id);
+  bool get canCompleteTasks => isDemo || activeCaregiver.role == 'caregiver';
+  bool get canSendHandover => canCompleteTasks && caregivers.length > 1;
+  int get completedTaskCount => tasks.length - pendingTasks.length;
+  Handover get handover => handovers.first;
+  Future<void> load();
+  Future<String?> submitTask({
+    String? id,
+    required String title,
+    required String details,
+    required DateTime scheduledAt,
+    required String assignedCaregiverId,
+  });
+  Future<bool> recordCompletion(String id);
+  Future<bool> sendHandover({
+    required String note,
+    required String receivingCaregiverId,
+  });
+  Future<bool> recordAcknowledgment(String id);
+
+  // Legacy demo controls are never shown by authenticated routes.
+  bool get isResetting => false;
+  bool get onboardingCompleted => true;
+  bool get isCompletingOnboarding => false;
+  bool get hasUnsavedChanges => false;
+  String? get resetError => null;
+  void selectCaregiver(String id) => throw UnsupportedError('Demo only');
+  Future<bool> completeOnboarding() async => true;
+  Future<bool> resetDemoData() async => false;
+  Future<void> savePendingChanges() => load();
+}

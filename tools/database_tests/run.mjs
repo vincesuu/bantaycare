@@ -1,0 +1,43 @@
+// Test-only Postgres WASM. Auth is a minimal stub; GoTrue/PostgREST are NOT run.
+import { readFile, readdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+import { pgtap } from '@electric-sql/pglite-pgtap';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const db = new PGlite({ extensions: { pgcrypto, pgtap } });
+let failed = false;
+try {
+  await db.exec(`
+    create role anon nologin;
+    create role authenticated nologin;
+    create schema auth;
+    create schema extensions;
+    grant usage on schema public, auth, extensions to anon, authenticated;
+    create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb);
+    create function auth.uid() returns uuid language sql stable as
+      $$select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid$$;
+    grant execute on function auth.uid() to anon, authenticated;
+  `);
+  for (const name of (await readdir(path.join(root,'supabase/migrations'))).filter(n=>n.endsWith('.sql')).sort()) {
+    await db.exec(await readFile(path.join(root,'supabase/migrations',name),'utf8'));
+    console.log(`Applied ${name}`);
+  }
+  for (const name of (await readdir(path.join(root,'supabase/tests'))).filter(n=>n.endsWith('.sql')).sort()) {
+    const results = await db.exec(await readFile(path.join(root,'supabase/tests',name),'utf8'));
+    for (const result of results) for (const row of result.rows) {
+      const value = Object.values(row)[0];
+      if (typeof value === 'string' && /^(ok |not ok |1\.\.|#)/.test(value)) {
+        console.log(value);
+        if (/^(not ok |# Looks like)/.test(value)) failed = true;
+      }
+    }
+  }
+} catch (error) {
+  console.error(error.message);
+  if (error.where) console.error(error.where);
+  failed = true;
+} finally { await db.close(); }
+if (failed) process.exitCode = 1;

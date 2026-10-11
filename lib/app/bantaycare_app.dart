@@ -1,0 +1,41 @@
+import 'package:flutter/material.dart';
+
+import '../shared/data/care_repository.dart';
+import 'app_theme.dart';
+import 'care_shell.dart';
+import 'design_tokens.dart';
+import 'supabase_config.dart';
+import '../features/auth/auth_gate.dart';
+import '../features/auth/auth_repository.dart';
+
+class BantayCareApp extends StatelessWidget {
+  const BantayCareApp({
+    super.key,
+    this.clock,
+    this.repository,
+    this.auth,
+    this.cloudFactory,
+    this.config = const SupabaseConfig.environment(),
+  });
+
+  final DateTime Function()? clock;
+  final CareRepository? repository;
+  final AuthRepository? auth;
+  final CloudRepositoryFactory? cloudFactory;
+  final SupabaseConfig config;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'BantayCare',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      builder: (context, child) => CareMotion.reduced(context)
+          ? Theme(data: AppTheme.light(reducedMotion: true), child: child!)
+          : child!,
+      home: repository != null
+          ? CareShell(clock: clock, repository: repository)
+          : AuthGate(config: config, auth: auth, cloudFactory: cloudFactory),
+    );
+  }
+}
