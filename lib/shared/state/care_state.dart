@@ -19,6 +19,19 @@ abstract class CareState extends ChangeNotifier {
   List<Handover> get handovers;
   Caregiver get activeCaregiver;
   Caregiver caregiverById(String id);
+  bool isCircleMember(String id) =>
+      isLoaded && (patient.id == id || caregivers.any((c) => c.id == id));
+  String taskAssignmentLabel(CareTask task) => task.assignedCaregiverId == null
+      ? task.isComplete
+            ? 'Unassigned when completed'
+            : 'Needs assignment'
+      : 'Assigned to ${caregiverById(task.assignedCaregiverId!).name}';
+  bool handoverNeedsReview(Handover record) =>
+      record.isAwaiting && isCircleMember(record.incomingCaregiverId);
+  int pendingAssignmentCount(String id) =>
+      pendingTasks.where((t) => t.assignedCaregiverId == id).length;
+  bool canRemoveCaregiver(String id) => false;
+  Future<bool> removeCaregiver(String id) async => false;
   Handover handoverById(String id);
   bool canAcknowledge(String id);
   bool get canCompleteTasks => isDemo || activeCaregiver.role == 'caregiver';

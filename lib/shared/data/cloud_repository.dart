@@ -28,11 +28,15 @@ class CircleData {
     required this.members,
     required this.tasks,
     required this.handovers,
+    this.identities = const [],
   });
   final Patient patient;
   final List<Caregiver> members;
   final List<CareTask> tasks;
   final List<Handover> handovers;
+
+  /// Minimal circle-scoped display identities, including former members.
+  final List<Caregiver> identities;
 }
 
 class CircleInvite {
@@ -80,4 +84,5 @@ abstract class CloudRepository {
   Future<String> sendHandover(String circleId, String recipientId, String note);
   Future<void> acknowledge(String circleId, String id);
   Future<void> cancelHandover(String circleId, String id, String reason);
+  Future<void> removeCaregiver(String circleId, String caregiverId);
 }

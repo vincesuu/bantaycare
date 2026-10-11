@@ -18,7 +18,7 @@ class TaskCard extends StatelessWidget {
     required this.onDetails,
   });
   final CareTask task;
-  final String assignedTo;
+  final String? assignedTo;
   final String? completedBy;
   final DateTime now;
   final VoidCallback? onComplete;
@@ -89,7 +89,11 @@ class TaskCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Assigned to $assignedTo',
+                          assignedTo == null
+                              ? task.isComplete
+                                    ? 'Unassigned when completed'
+                                    : 'Needs assignment'
+                              : 'Assigned to $assignedTo',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: CareTokens.muted),
                         ),

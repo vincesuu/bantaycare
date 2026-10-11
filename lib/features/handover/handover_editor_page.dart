@@ -66,94 +66,108 @@ class _HandoverEditorPageState extends State<HandoverEditorPage> {
         : CareUnavailablePage(session: widget.session),
   );
 
-  Widget _buildForm(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Create handover')),
-    body: SafeArea(
-      child: CarePage(
-        children: [
-          SessionStorageStatus(session: widget.session),
-          Text(
-            'Sending as ${widget.session.activeCaregiver.name}${widget.session.isDemo ? ' (demo profile)' : ''}',
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${widget.session.isDemo ? 'Fictional demo. ' : ''} A note and a different receiving caregiver are required. Submitted notes and task snapshots cannot be edited.',
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${widget.session.pendingTasks.length} pending tasks will be captured when you submit.',
-          ),
-          const SizedBox(height: 24),
-          Form(
-            key: _formKey,
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextFormField(
-                  enabled: !_submitted,
-                  key: const ValueKey('handover-note'),
-                  maxLength: 10000,
-                  controller: _noteController,
-                  decoration: const InputDecoration(
-                    labelText: 'Handover note',
-                    alignLabelWithHint: true,
-                  ),
-                  textCapitalization: TextCapitalization.sentences,
-                  minLines: 3,
-                  maxLines: 6,
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Enter a handover note.'
-                      : null,
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  key: const ValueKey('handover-recipient'),
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Receiving caregiver',
-                  ),
-                  hint: const Text('Choose a different caregiver'),
-                  items: [
-                    for (final caregiver in widget.session.caregivers)
-                      if (caregiver.id != widget.session.activeCaregiver.id)
-                        DropdownMenuItem(
-                          value: caregiver.id,
-                          child: Text(caregiver.name),
-                        ),
-                  ],
-                  onChanged: _submitted
-                      ? null
-                      : (id) => setState(() => _recipientId = id),
-                  validator: (value) =>
-                      value == null ||
-                          value == widget.session.activeCaregiver.id
-                      ? 'Choose a different receiving caregiver.'
-                      : null,
-                ),
-                const SizedBox(height: 24),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                    FilledButton(
-                      key: const ValueKey('submit-handover'),
-                      onPressed: _submitted ? null : _submit,
-                      child: const Text('Submit handover'),
-                    ),
-                    TextButton(
-                      onPressed: _submitted
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      child: const Text('Cancel'),
-                    ),
-                  ],
-                ),
-              ],
+  Widget _buildForm(BuildContext context) {
+    if (!widget.session.caregivers.any((c) => c.id == _recipientId)) {
+      _recipientId = null;
+    }
+    return Scaffold(
+      appBar: AppBar(title: const Text('Create handover')),
+      body: SafeArea(
+        child: CarePage(
+          children: [
+            SessionStorageStatus(session: widget.session),
+            Text(
+              'Sending as ${widget.session.activeCaregiver.name}${widget.session.isDemo ? ' (demo profile)' : ''}',
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            Text(
+              '${widget.session.isDemo ? 'Fictional demo. ' : ''} A note and a different receiving caregiver are required. Submitted notes and task snapshots cannot be edited.',
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${widget.session.pendingTasks.length} pending tasks will be captured when you submit.',
+            ),
+            const SizedBox(height: 24),
+            Form(
+              key: _formKey,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    enabled: !_submitted,
+                    key: const ValueKey('handover-note'),
+                    maxLength: 10000,
+                    controller: _noteController,
+                    decoration: const InputDecoration(
+                      labelText: 'Handover note',
+                      alignLabelWithHint: true,
+                    ),
+                    textCapitalization: TextCapitalization.sentences,
+                    minLines: 3,
+                    maxLines: 6,
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Enter a handover note.'
+                        : null,
+                  ),
+                  const SizedBox(height: 16),
+                  KeyedSubtree(
+                    key: ValueKey(
+                      widget.session.caregivers.map((c) => c.id).join(','),
+                    ),
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _recipientId,
+                      key: const ValueKey('handover-recipient'),
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Receiving caregiver',
+                      ),
+                      hint: const Text('Choose a different caregiver'),
+                      items: [
+                        for (final caregiver in widget.session.caregivers)
+                          if (caregiver.id != widget.session.activeCaregiver.id)
+                            DropdownMenuItem(
+                              value: caregiver.id,
+                              child: Text(caregiver.name),
+                            ),
+                      ],
+                      onChanged: _submitted
+                          ? null
+                          : (id) => setState(() => _recipientId = id),
+                      validator: (value) =>
+                          value == null ||
+                              value == widget.session.activeCaregiver.id ||
+                              !widget.session.caregivers.any(
+                                (c) => c.id == value,
+                              )
+                          ? 'Choose a different receiving caregiver.'
+                          : null,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton(
+                        key: const ValueKey('submit-handover'),
+                        onPressed: _submitted ? null : _submit,
+                        child: const Text('Submit handover'),
+                      ),
+                      TextButton(
+                        onPressed: _submitted
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        child: const Text('Cancel'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

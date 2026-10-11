@@ -89,6 +89,49 @@ void main() {
       );
     },
   );
+
+  test('removed identity and unassigned live/snapshot tasks restore without profile access', () {
+    final json = document();
+    (json['members'] as List).removeWhere((m) => m['id'] == 'recipient');
+    json['identities'] = [
+      {
+        'id': 'recipient',
+        'display_name': 'Historical Recipient',
+        'role': 'caregiver',
+      },
+    ];
+    json['tasks'] = List<dynamic>.of(json['tasks'] as List);
+    json['snapshots'] = List<dynamic>.of(json['snapshots'] as List);
+    (json['tasks'] as List).add({
+      'id': 'unassigned',
+      'title': 'Unassigned care',
+      'instructions': '',
+      'scheduled_at': '2030-01-02T01:00:00.123456Z',
+      'assigned_to': null,
+      'completed_at': null,
+    });
+    (json['snapshots'] as List).add({
+      'handover_id': 'handover',
+      'task_id': 'unassigned',
+      'title': 'Unassigned when sent',
+      'instructions': '',
+      'scheduled_at': '2030-01-02T01:00:00.123456Z',
+      'assigned_to': null,
+    });
+    final restored = SupabaseCareRepository.decodeCircle(json);
+    expect(restored.members.any((m) => m.id == 'recipient'), isFalse);
+    expect(restored.identities.single.name, 'Historical Recipient');
+    expect(restored.tasks.last.assignedCaregiverId, isNull);
+    expect(restored.tasks.first.completion!.caregiverId, 'recipient');
+    expect(
+      restored.handovers.single.pendingTaskSnapshot!.last.assignedCaregiverId,
+      isNull,
+    );
+    expect(
+      restored.handovers.single.pendingTaskSnapshot!.first.assignedCaregiverId,
+      'recipient',
+    );
+  });
   test('empty saved cloud records stay empty, without any demo seeding', () {
     final data = document()
       ..['tasks'] = []

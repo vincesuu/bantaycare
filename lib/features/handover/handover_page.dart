@@ -88,7 +88,7 @@ class _HandoverPageState extends State<HandoverPage> {
         final time = second.writtenAt.compareTo(first.writtenAt);
         return time == 0 ? first.id.compareTo(second.id) : time;
       });
-    final awaiting = history.where((record) => record.isAwaiting).toList();
+    final awaiting = history.where(session.handoverNeedsReview).toList();
     final featured = awaiting.isEmpty ? history.firstOrNull : awaiting.first;
     // History is always based on the complete membership-checked circle read.
     // Direction filters never use the awaiting queue or exclude terminal states.
@@ -155,7 +155,7 @@ class _HandoverPageState extends State<HandoverPage> {
             title: history.every((h) => h.acknowledgment != null)
                 ? 'All handovers acknowledged'
                 : 'No handovers awaiting review',
-            message: 'Handovers are acknowledged or canceled. Tasks still have their own completion status.',
+            message: 'No handovers can currently be reviewed. Check history for acknowledged, canceled, or unavailable-recipient records. Tasks keep their own status.',
           ),
           const SizedBox(height: CareTokens.medium),
         ],
@@ -278,7 +278,7 @@ class _HandoverPageState extends State<HandoverPage> {
                 leading: const Icon(Icons.schedule),
                 title: Text(task.title),
                 subtitle: Text(
-                  '${timestampLabel(task.scheduledAt)} · Pending\nAssigned to ${session.caregiverById(task.assignedCaregiverId).name}${task.details.isEmpty ? '' : '\n${task.details}'}',
+                  '${timestampLabel(task.scheduledAt)} · Pending\n${session.taskAssignmentLabel(task)}${task.details.isEmpty ? '' : '\n${task.details}'}',
                 ),
               ),
             ),

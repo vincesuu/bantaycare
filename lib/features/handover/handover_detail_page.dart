@@ -192,14 +192,7 @@ class _TaskDetails extends StatelessWidget {
   final String status;
   final bool isSnapshot;
 
-  String get _assignmentLabel {
-    final assignee = session.caregivers
-        .where((caregiver) => caregiver.id == task.assignedCaregiverId)
-        .firstOrNull;
-    return assignee == null
-        ? 'Assigned caregiver: name unavailable'
-        : 'Assigned to ${assignee.name}';
-  }
+  String get _assignmentLabel => session.taskAssignmentLabel(task);
 
   @override
   Widget build(BuildContext context) => CarePanel(

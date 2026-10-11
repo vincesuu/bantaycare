@@ -91,7 +91,7 @@ class _TodayPageState extends State<TodayPage> {
           ..sort(_byTime);
     final isToday = _selectedDate == calendarDate(now);
     final awaiting = session.handovers
-        .where((record) => record.isAwaiting)
+        .where(session.handoverNeedsReview)
         .length;
     return CarePage(
       key: const PageStorageKey('today'),
@@ -272,9 +272,13 @@ class _TodayPageState extends State<TodayPage> {
                   TaskCard(
                     task: activities[index],
                     now: now,
-                    assignedTo: session
-                        .caregiverById(activities[index].assignedCaregiverId)
-                        .name,
+                    assignedTo: activities[index].assignedCaregiverId == null
+                        ? null
+                        : session
+                              .caregiverById(
+                                activities[index].assignedCaregiverId!,
+                              )
+                              .name,
                     completedBy: activities[index].completion == null
                         ? null
                         : session
@@ -345,7 +349,7 @@ class _TodayPageState extends State<TodayPage> {
                     ),
                     title: Text(overdue[index].title),
                     subtitle: Text(
-                      '${timestampLabel(overdue[index].scheduledAt)}\nAssigned to ${session.caregiverById(overdue[index].assignedCaregiverId).name}',
+                      '${timestampLabel(overdue[index].scheduledAt)}\n${session.taskAssignmentLabel(overdue[index])}',
                     ),
                     trailing: const Icon(Icons.chevron_right, size: 20),
                     onTap: () => _openDetails(overdue[index]),

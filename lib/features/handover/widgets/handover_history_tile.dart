@@ -29,6 +29,9 @@ class HandoverHistoryTile extends StatelessWidget {
     final incoming = session.caregiverById(handover.incomingCaregiverId);
     final acknowledged = handover.acknowledgment != null;
     final cancellation = handover.cancellation;
+    final recipientUnavailable =
+        handover.isAwaiting &&
+        !session.isCircleMember(handover.incomingCaregiverId);
     return Semantics(
       button: true,
       child: Card(
@@ -62,16 +65,22 @@ class HandoverHistoryTile extends StatelessWidget {
               CareStatusChip(
                 label: cancellation != null
                     ? 'Canceled'
+                    : recipientUnavailable
+                    ? 'Recipient no longer a member'
                     : acknowledged
                     ? 'Acknowledged'
                     : 'Not yet acknowledged',
                 tone: cancellation != null
+                    ? CareTone.neutral
+                    : recipientUnavailable
                     ? CareTone.neutral
                     : acknowledged
                     ? CareTone.success
                     : CareTone.warning,
                 icon: cancellation != null
                     ? Icons.cancel_outlined
+                    : recipientUnavailable
+                    ? Icons.person_off_outlined
                     : acknowledged
                     ? Icons.check_circle_outline
                     : Icons.schedule,

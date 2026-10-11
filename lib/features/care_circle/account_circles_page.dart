@@ -89,6 +89,8 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
       _session = null;
       _selected = null;
     });
+    // Reload membership so a removed circle cannot remain in the selection list.
+    unawaited(_load());
   }
 
   Future<void> _submit() async {

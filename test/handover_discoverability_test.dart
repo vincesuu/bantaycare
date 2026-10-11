@@ -345,6 +345,13 @@ void main() {
       repository.data = CircleData(
         patient: repository.data.patient,
         members: repository.data.members,
+        identities: const [
+          Caregiver(
+            id: 'former-assignee',
+            name: 'Historical Caregiver',
+            role: 'caregiver',
+          ),
+        ],
         tasks: [],
         handovers: [
           Handover(
@@ -368,7 +375,7 @@ void main() {
       final session = await _start(tester, repository);
       await _tap(tester, find.byKey(const ValueKey('open-handover-handover')));
       expect(find.text('Handover details'), findsOneWidget);
-      expect(find.text('Assigned caregiver: name unavailable'), findsOneWidget);
+      expect(find.text('Assigned to Historical Caregiver'), findsOneWidget);
       expect(find.text('Original instructions'), findsOneWidget);
       expect(find.text('Task deleted'), findsOneWidget);
       expect(

@@ -119,9 +119,7 @@ class TaskDetailPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(timestampLabel(task.scheduledAt)),
-                    Text(
-                      'Assigned to ${session.caregiverById(task.assignedCaregiverId).name}',
-                    ),
+                    Text(session.taskAssignmentLabel(task)),
                     const Divider(height: 24),
                     const CareHeading('Instructions'),
                     const SizedBox(height: 8),

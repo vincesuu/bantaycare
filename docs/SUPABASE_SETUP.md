@@ -326,6 +326,93 @@ and reopen it. If it is absent from **All** in that circle, check the deployed
 `read_care_circle` and member policies against these migrations rather than
 granting wider access. Live hosted accounts were not inspected by these tests.
 
+## Caregiver removal migration
+
+**Deployment status: unconfirmed.** Migration 006 has not been applied by this
+backup, and its hosted testing remains unconfirmed.
+
+Apply `20261011000600_caregiver_removal.sql` after migrations `00100` through
+`00500`, using the normal migration runner (`supabase db push`) or the complete
+file in the Supabase SQL editor. Never edit already applied migrations or reset
+care data. Update all app sessions before using removal: pending assignments and
+new snapshots can now contain a null assignee, which older app versions cannot
+display. No additional package, publication table, Auth setting or service-role
+credential in Flutter is required.
+
+Only the current patient owner can call
+`remove_circle_caregiver(p_circle_id, p_caregiver_id)`. The RPC rejects the owner,
+nonmembers, non-caregivers and duplicate removals. Care Circle confirms the
+caregiver's name and pending assignment count; that count excludes completed
+tasks and can change before the server processes confirmation. Failed or
+unconfirmed writes keep an explicit refresh warning rather than reporting success.
+
+The migration backfills `circle_identities` with **only** circle ID, user ID,
+display name and role, including historical snapshot-only assignees. This table
+has member-only SELECT RLS and no client write grant. Task and handover identity
+references use these retained circle identities instead of requiring a live
+membership. Completed rows, original notes, snapshots, acknowledgment and
+cancellation identities/times are unchanged. The profile SELECT policy is not
+expanded; history reads do not fetch a removed user's private profile. If people
+still share another circle, the existing profile-sharing policy continues to
+apply to that separate relationship.
+
+Removal clears only the caregiver's **pending** assignments in this circle and
+deletes only this membership. Live tasks show **Needs assignment** and can be
+edited to choose a current caregiver. New snapshots can honestly preserve an
+unassigned task; older snapshots retain their original assignment and resolve
+retained display names. A handover
+to a removed recipient remains in history with **Recipient no longer a member**
+and no acknowledgment control. It stays unacknowledged and the member sender can
+still cancel it. Such records are excluded from the actionable review count.
+
+Every circle mutation now obtains a circle row lock, then locks/rechecks the
+actor's live membership. Removal uses the same order. A write that wins first
+commits before removal; a write waiting behind removal cannot rely on its earlier
+membership check. The save, completion, deletion, send, acknowledgment,
+cancellation and invite commands use this rule. Invite redemption also serializes
+joining against removal; a valid unused invitation can intentionally grant new
+membership. Selecting a role or retaining a historical identity never grants it.
+
+The existing task/membership triggers update `care_circle_updates`, including the
+removed user's own revocation tombstone. Current members refresh their data; the
+removed active-circle session clears its view and invalidates in-flight responses.
+**Your care circles** reloads memberships so the removed circle disappears while
+other circles remain accessible. Server RLS/RPC access is revoked on commit;
+device notification still depends on Realtime connectivity. Reconnect/manual
+refresh verifies access again. This is not a global logout or account deletion.
+
+### Hosted caregiver removal checks (not performed locally)
+
+1. Deploy migration `00600` and update clients. Use a patient owner and two
+   caregivers, with one caregiver also belonging to a different patient's circle.
+2. Create pending assignments for the caregiver, a completed task attributed to
+   them, original snapshots, acknowledged/canceled history, and an awaiting
+   handover addressed to them. Check name/count confirmation, Keep caregiver,
+   owner-only removal, duplicate removal and owner protection.
+3. Remove them with their other device viewing Today, handover details, or an open
+   editor. Verify the active view clears, the old circle disappears after **Your
+   care circles**, and their other circle remains usable. Repeat while disconnected
+   and reconnect; old responses must not restore the removed circle.
+4. From the removed account, attempt fresh reads and every circle RPC with known
+   IDs; all must fail. Verify other-circle reads/writes still succeed. Remaining
+   members see Needs assignment, preserved completed attribution and historical
+   names, and cannot query the removed private profile through the old circle.
+5. Check unavailable-recipient history/details, absent acknowledgment, sender
+   cancellation, reassignment to a current caregiver, and new handovers containing
+   unassigned snapshots. Confirm live changes in both remaining sessions.
+6. Run actual competing removal versus save/completion/deletion/send/acknowledgment/
+   cancellation requests on separate connections, in both lock orders. Writes
+   committed first remain valid; requests queued behind removal must fail without
+   changing records. Test uncertain responses and restoration after restart.
+
+The local pgTAP suite checks owner-only removal, revoked reads/writes, other-circle
+isolation, pending unassignment, immutable history, minimal identities and ordered
+write/removal outcomes. The upgrade test checks existing data and snapshot-only
+identity backfill. Flutter tests cover the confirmation, failure feedback, history,
+editor selection invalidation, Realtime clearing and navigation to another circle.
+These tests use PGlite on one database connection and Auth/cloud test doubles;
+hosted Auth, Realtime delivery and simultaneous transactions remain unverified.
+
 ## Flutter configuration
 
 Copy `config/supabase.example.json` to `config/supabase.json`. Replace the URL and
@@ -437,14 +524,22 @@ Realtime tests cover event coalescing, events during reads/writes, reconnect/set
 refreshes, subscription cleanup, revocation, late responses, user/circle isolation,
 and persistent failed-write warnings. Adapter spies check the installed SDK's
 filters/callbacks and account guards without opening a WebSocket. The SQL suite
-passes **145 pgTAP assertions**; the runner also passes **8 Realtime upgrade checks**
+passes **189 pgTAP assertions**; the runner also passes **8 Realtime upgrade checks**
 for existing care data, signal backfill, publication validation/preservation and
 triggers, and **5 task-deletion upgrade checks** with pre-existing tasks, completion,
 snapshots and acknowledgments, plus **6 handover-cancellation upgrade checks**
-over existing pending and acknowledged history. Cancellation tests check sender-only
+over existing pending and acknowledged history, and **9 caregiver-removal upgrade
+checks** over existing tasks, completed attribution, snapshots, acknowledgments,
+cancellations and snapshot-only former identities. Removal tests check owner-only
+authorization, revoked reads/writes, null assignments, retained display identities,
+unavailable recipients, other-circle isolation and existing Realtime tombstones.
+Cancellation tests check sender-only
 authorization/current membership, reason validation, server actor/time, immutable
 contents, restoration, Realtime signals, duplicate rejection and both ordered
-outcomes against acknowledgment. **183 Flutter tests** pass, including cancellation
+outcomes against acknowledgment. **192 Flutter tests** pass, including caregiver
+removal confirmation/authorization, pending reassignment, preserved historical
+identities, unavailable recipients, failed writes, Realtime revocation and other-circle
+navigation, plus cancellation
 confirmation/validation, restricted controls, canceled history/counts, deleted-task
 snapshots, failed/lost responses, reconnect refresh and revocation during writes.
 Deletion tests exercise member/owner authorization,
@@ -453,7 +548,7 @@ Realtime signals, and both ordered outcomes of completion/deletion. Flutter test
 cover confirmation/cancel, failures including lost responses, shared-tab updates,
 remote deletion of open details/editors, stale completion, revocation, restoration,
 and small screens with 200% text. PGlite runs one connection: ordered-outcome tests
-are **not simultaneous transaction tests**; run the hosted deletion and cancellation
+are **not simultaneous transaction tests**; run the hosted deletion, cancellation and removal
 checklists above. The cancellation dialog also passes a 320dp/200% text widget check
 with a simulated keyboard inset; no new physical-device visual check was performed.
 
@@ -467,6 +562,7 @@ npx.cmd supabase@latest test db supabase/tests/care_security_test.sql
 npx.cmd supabase@latest test db supabase/tests/care_realtime_test.sql
 npx.cmd supabase@latest test db supabase/tests/task_deletion_test.sql
 npx.cmd supabase@latest test db supabase/tests/handover_cancellation_test.sql
+npx.cmd supabase@latest test db supabase/tests/caregiver_removal_test.sql
 ```
 
 This `db reset` resets **local** development data; do not add `--linked` or a remote

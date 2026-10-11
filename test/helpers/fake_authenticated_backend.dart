@@ -93,6 +93,7 @@ class FakeCloudRepository implements CloudRepository {
   int acknowledgmentCalls = 0;
   int handoverCalls = 0;
   int cancellationCalls = 0;
+  int removalCalls = 0;
   int redemptionCalls = 0;
   Completer<CircleData>? pendingRead;
   final subscriptions = <FakeCircleSubscription>[];
@@ -207,6 +208,7 @@ class FakeCloudRepository implements CloudRepository {
     completionCalls++;
     data = CircleData(
       patient: data.patient,
+      identities: data.identities,
       members: data.members,
       tasks: [
         for (final t in data.tasks)
@@ -243,6 +245,7 @@ class FakeCloudRepository implements CloudRepository {
     }
     data = CircleData(
       patient: data.patient,
+      identities: data.identities,
       members: data.members,
       tasks: data.tasks.where((t) => t.id != id).toList(),
       handovers: data.handovers,
@@ -275,6 +278,7 @@ class FakeCloudRepository implements CloudRepository {
     final id = 'server-handover-$handoverCalls';
     data = CircleData(
       patient: data.patient,
+      identities: data.identities,
       members: data.members,
       tasks: data.tasks,
       handovers: [
@@ -302,6 +306,7 @@ class FakeCloudRepository implements CloudRepository {
     }
     data = CircleData(
       patient: data.patient,
+      identities: data.identities,
       members: data.members,
       tasks: data.tasks,
       handovers: [
@@ -316,6 +321,46 @@ class FakeCloudRepository implements CloudRepository {
           else
             record,
       ],
+    );
+  }
+
+  @override
+  Future<void> removeCaregiver(String circleId, String caregiverId) async {
+    removalCalls++;
+    _write();
+    if (!joined ||
+        circleId != 'circle' ||
+        userId != data.patient.id ||
+        caregiverId == data.patient.id ||
+        !data.members.any((m) => m.id == userId) ||
+        !data.members.any(
+          (m) => m.id == caregiverId && m.role == 'caregiver',
+        )) {
+      throw const CloudRuleFailure(
+        'Only the patient owner can remove a caregiver member.',
+      );
+    }
+    data = CircleData(
+      patient: data.patient,
+      identities: [
+        ...data.identities,
+        ...data.members.where((m) => m.id == caregiverId),
+      ],
+      members: data.members.where((m) => m.id != caregiverId).toList(),
+      tasks: [
+        for (final t in data.tasks)
+          if (t.assignedCaregiverId == caregiverId && !t.isComplete)
+            CareTask(
+              id: t.id,
+              title: t.title,
+              details: t.details,
+              scheduledAt: t.scheduledAt,
+              assignedCaregiverId: null,
+            )
+          else
+            t,
+      ],
+      handovers: data.handovers,
     );
   }
 
@@ -341,6 +386,7 @@ class FakeCloudRepository implements CloudRepository {
     }
     data = CircleData(
       patient: data.patient,
+      identities: data.identities,
       members: data.members,
       tasks: data.tasks,
       handovers: [

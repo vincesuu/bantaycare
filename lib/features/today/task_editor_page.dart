@@ -158,6 +158,9 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
   );
 
   Widget _buildForm(BuildContext context) {
+    if (!widget.session.caregivers.any((c) => c.id == _selectedCaregiverId)) {
+      _selectedCaregiverId = null;
+    }
     return Scaffold(
       appBar: AppBar(title: Text(_isEditing ? 'Edit task' : 'Add task')),
       body: SafeArea(
@@ -247,26 +250,36 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                   const SizedBox(height: 8),
                   const Text('Times use this device’s local time.'),
                   const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    key: const ValueKey('task-caregiver'),
-                    initialValue: _selectedCaregiverId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Assigned caregiver',
+                  KeyedSubtree(
+                    key: ValueKey(
+                      widget.session.caregivers.map((c) => c.id).join(','),
                     ),
-                    hint: const Text('Choose a caregiver'),
-                    items: [
-                      for (final caregiver in widget.session.caregivers)
-                        DropdownMenuItem(
-                          value: caregiver.id,
-                          child: Text(caregiver.name),
-                        ),
-                    ],
-                    onChanged: _isSaving
-                        ? null
-                        : (id) => setState(() => _selectedCaregiverId = id),
-                    validator: (value) =>
-                        value == null ? 'Choose an assigned caregiver.' : null,
+                    child: DropdownButtonFormField<String>(
+                      key: const ValueKey('task-caregiver'),
+                      initialValue: _selectedCaregiverId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Assigned caregiver',
+                      ),
+                      hint: const Text('Choose a caregiver'),
+                      items: [
+                        for (final caregiver in widget.session.caregivers)
+                          DropdownMenuItem(
+                            value: caregiver.id,
+                            child: Text(caregiver.name),
+                          ),
+                      ],
+                      onChanged: _isSaving
+                          ? null
+                          : (id) => setState(() => _selectedCaregiverId = id),
+                      validator: (value) =>
+                          value == null ||
+                              !widget.session.caregivers.any(
+                                (c) => c.id == value,
+                              )
+                          ? 'Choose an assigned caregiver.'
+                          : null,
+                    ),
                   ),
                   const SizedBox(height: 24),
                   Wrap(

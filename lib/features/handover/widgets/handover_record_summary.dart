@@ -24,6 +24,9 @@ class HandoverRecordSummary extends StatelessWidget {
     final acknowledgment = handover.acknowledgment;
     final cancellation = handover.cancellation;
     final canAcknowledge = session.canAcknowledge(handover.id);
+    final recipientUnavailable =
+        handover.isAwaiting &&
+        !session.isCircleMember(handover.incomingCaregiverId);
     return CarePanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -33,16 +36,22 @@ class HandoverRecordSummary extends StatelessWidget {
             child: CareStatusChip(
               label: cancellation != null
                   ? 'Canceled'
+                  : recipientUnavailable
+                  ? 'Recipient no longer a member'
                   : acknowledgment == null
                   ? 'Needs review'
                   : 'Read and acknowledged',
               tone: cancellation != null
+                  ? CareTone.neutral
+                  : recipientUnavailable
                   ? CareTone.neutral
                   : acknowledgment == null
                   ? CareTone.warning
                   : CareTone.success,
               icon: cancellation != null
                   ? Icons.cancel_outlined
+                  : recipientUnavailable
+                  ? Icons.person_off_outlined
                   : acknowledgment == null
                   ? Icons.mark_email_unread_outlined
                   : Icons.check_circle_outline,
@@ -52,6 +61,8 @@ class HandoverRecordSummary extends StatelessWidget {
           Text(
             cancellation != null
                 ? 'Handover canceled'
+                : recipientUnavailable
+                ? 'Recipient no longer a member'
                 : acknowledgment == null
                 ? 'Awaiting acknowledgment'
                 : 'Handover acknowledged',
@@ -121,6 +132,10 @@ class HandoverRecordSummary extends StatelessWidget {
           ] else if (acknowledgment != null)
             Text(
               'Acknowledged by ${session.caregiverById(acknowledgment.caregiverId).name}\n${timestampLabel(acknowledgment.recordedAt)}',
+            )
+          else if (recipientUnavailable)
+            const Text(
+              'This recipient can no longer acknowledge the handover. The original note and snapshots are preserved. The sender can still cancel while a circle member.',
             )
           else ...[
             Text(

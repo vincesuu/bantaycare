@@ -185,6 +185,15 @@ class SupabaseCareRepository implements CloudRepository {
         about: data['circle']['about'],
       ),
       members: members,
+      identities: (data['identities'] as List? ?? [])
+          .map(
+            (p) => Caregiver(
+              id: p['id'],
+              name: p['display_name'],
+              role: p['role'],
+            ),
+          )
+          .toList(),
       tasks: (data['tasks'] as List).map((t) => task(t)).toList(),
       handovers: (data['handovers'] as List)
           .map(
@@ -272,6 +281,14 @@ class SupabaseCareRepository implements CloudRepository {
       'p_circle_id': circleId,
       'p_handover_id': id,
       'p_reason': reason.trim(),
+    });
+  }
+
+  @override
+  Future<void> removeCaregiver(String circleId, String caregiverId) async {
+    await _rpc('remove_circle_caregiver', {
+      'p_circle_id': circleId,
+      'p_caregiver_id': caregiverId,
     });
   }
 }

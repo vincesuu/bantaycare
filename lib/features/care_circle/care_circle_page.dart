@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/design_tokens.dart';
 import '../../shared/state/care_state.dart';
+import '../../shared/models/care_models.dart';
 import '../../shared/widgets/care_components.dart';
 import '../../shared/widgets/care_page.dart';
 import '../../shared/widgets/care_photo.dart';
@@ -11,6 +12,63 @@ class CareCirclePage extends StatelessWidget {
   const CareCirclePage({super.key, required this.session, this.accountActions});
   final CareState session;
   final Widget? accountActions;
+
+  Future<void> _remove(BuildContext context, Caregiver caregiver) async {
+    final count = session.pendingAssignmentCount(caregiver.id);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text('Remove ${caregiver.name}?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$count pending ${count == 1 ? 'assignment' : 'assignments'} will need reassignment.',
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'This caregiver will lose access to this circle. Completed task records and handover history will be kept. Their other circles are unaffected.',
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'The assignment count may change before removal is confirmed.',
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep caregiver'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-remove-caregiver'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Remove caregiver'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final removed = await session.removeCaregiver(caregiver.id);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            removed
+                ? '${caregiver.name} removed. Pending tasks need assignment.'
+                : 'Removal was not confirmed. Check the message and refresh care data before trying again.',
+          ),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) => CarePage(
@@ -158,6 +216,24 @@ class CareCirclePage extends StatelessWidget {
                     tone: CareTone.info,
                     icon: Icons.check_circle_outline,
                   ),
+                ),
+              ],
+              if (!session.isDemo &&
+                  session.activeCaregiver.id == session.patient.id) ...[
+                const SizedBox(height: CareTokens.medium),
+                Text(
+                  '${session.pendingAssignmentCount(caregiver.id)} pending assignments',
+                ),
+                OutlinedButton.icon(
+                  key: ValueKey('remove-caregiver-${caregiver.id}'),
+                  onPressed: session.canRemoveCaregiver(caregiver.id)
+                      ? () => _remove(context, caregiver)
+                      : null,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  icon: const Icon(Icons.person_remove_outlined),
+                  label: const Text('Remove caregiver'),
                 ),
               ],
             ],

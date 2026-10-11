@@ -59,7 +59,33 @@ class CloudCareSession extends CareState {
   Caregiver get activeCaregiver => caregiverById(userId);
   @override
   Caregiver caregiverById(String id) =>
-      _data!.members.firstWhere((m) => m.id == id);
+      _data!.members.where((m) => m.id == id).firstOrNull ??
+      _data!.identities.where((m) => m.id == id).firstOrNull ??
+      Caregiver(id: id, name: 'Former circle member', role: 'caregiver');
+  @override
+  bool isCircleMember(String id) =>
+      isLoaded && _data!.members.any((m) => m.id == id);
+  @override
+  bool canRemoveCaregiver(String id) =>
+      isLoaded &&
+      !_disposed &&
+      !_saving &&
+      !_loading &&
+      !_needsRefresh &&
+      userId == patient.id &&
+      id != patient.id &&
+      caregivers.any((c) => c.id == id);
+
+  @override
+  Future<bool> removeCaregiver(String id) async {
+    if (!canRemoveCaregiver(id)) return false;
+    return await _write(() async {
+          await repository.removeCaregiver(circleId, id);
+          return true;
+        }) ??
+        false;
+  }
+
   @override
   Handover handoverById(String id) => handovers.firstWhere((h) => h.id == id);
   @override

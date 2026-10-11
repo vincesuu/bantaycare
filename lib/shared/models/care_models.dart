@@ -46,7 +46,7 @@ class CareTask {
   final String title;
   final String details;
   final DateTime scheduledAt;
-  final String assignedCaregiverId;
+  final String? assignedCaregiverId;
   final CareRecord? completion;
 
   bool get isComplete => completion != null;
