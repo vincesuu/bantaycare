@@ -152,105 +152,108 @@ class _CareShellState extends State<CareShell> with WidgetsBindingObserver {
         }
         return Scaffold(
           body: SafeArea(
-            child: Column(
-              children: [
-                if (widget.accountError != null)
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height * .25,
-                    ),
-                    child: SingleChildScrollView(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            widget.accountError!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
+            child: LayoutBuilder(
+              builder: (context, viewport) => Column(
+                children: [
+                  if (widget.accountError != null)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: viewport.maxHeight * .20,
+                      ),
+                      child: SingleChildScrollView(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              widget.accountError!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                Container(
-                  width: double.infinity,
-                  color: CareTokens.background,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 688),
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            'BantayCare',
-                            style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(color: CareTokens.teal),
-                          ),
-                          Text(
-                            _session.isDemo
-                                ? 'Fictional demo data'
-                                : 'Your shared care circle',
-                            style: Theme.of(context).textTheme.labelLarge,
-                          ),
-                          if (!_session.isDemo)
-                            IconButton(
-                              tooltip: 'Refresh care data',
-                              onPressed: _session.isLoading || _session.isSaving
-                                  ? null
-                                  : _session.load,
-                              icon: const Icon(Icons.refresh, size: 20),
+                  Container(
+                    width: double.infinity,
+                    color: CareTokens.background,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 688),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'BantayCare',
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(color: CareTokens.teal),
                             ),
+                            Text(
+                              _session.isDemo
+                                  ? 'Fictional demo data'
+                                  : 'Your shared care circle',
+                              style: Theme.of(context).textTheme.labelLarge,
+                            ),
+                            if (!_session.isDemo)
+                              IconButton(
+                                tooltip: 'Refresh care data',
+                                onPressed:
+                                    _session.isLoading || _session.isSaving
+                                    ? null
+                                    : _session.load,
+                                icon: const Icon(Icons.refresh, size: 20),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_session.isLoading ||
+                      _session.isOffline ||
+                      _session.cacheError != null ||
+                      _session.draftError != null ||
+                      _session.isSaving ||
+                      _session.isResetting ||
+                      _session.saveError != null ||
+                      _session.realtimeError != null ||
+                      _session.resetError != null)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: viewport.maxHeight * .25,
+                      ),
+                      child: SingleChildScrollView(
+                        child: SessionStorageStatus(session: _session),
+                      ),
+                    ),
+                  Expanded(
+                    child: AbsorbPointer(
+                      absorbing: _session.isResetting,
+                      child: IndexedStack(
+                        index: _selectedTab,
+                        children: [
+                          TodayPage(
+                            session: _session,
+                            onOpenHandover: () =>
+                                setState(() => _selectedTab = 1),
+                          ),
+                          HandoverPage(session: _session),
+                          CareCirclePage(
+                            session: _session,
+                            accountActions: widget.accountActions,
+                          ),
                         ],
                       ),
                     ),
                   ),
-                ),
-                if (_session.isLoading ||
-                    _session.isOffline ||
-                    _session.cacheError != null ||
-                    _session.draftError != null ||
-                    _session.isSaving ||
-                    _session.isResetting ||
-                    _session.saveError != null ||
-                    _session.realtimeError != null ||
-                    _session.resetError != null)
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height * .28,
-                    ),
-                    child: SingleChildScrollView(
-                      child: SessionStorageStatus(session: _session),
-                    ),
-                  ),
-                Expanded(
-                  child: AbsorbPointer(
-                    absorbing: _session.isResetting,
-                    child: IndexedStack(
-                      index: _selectedTab,
-                      children: [
-                        TodayPage(
-                          session: _session,
-                          onOpenHandover: () =>
-                              setState(() => _selectedTab = 1),
-                        ),
-                        HandoverPage(session: _session),
-                        CareCirclePage(
-                          session: _session,
-                          accountActions: widget.accountActions,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           bottomNavigationBar: SafeArea(

@@ -292,6 +292,26 @@ class CloudCareSession extends CareState {
     if (!_disposed) notifyListeners();
   }
 
+  /// Clear a view after another authorized route confirms this circle's denial.
+  /// Cache cleanup is performed by the caller that observed the server result.
+  void invalidateCircleAccess({bool authentication = false}) {
+    if (_disposed) return;
+    _generation++;
+    _data = null;
+    _drafts.invalidate();
+    _offline = false;
+    _expiryTimer?.cancel();
+    _reconnectTimer?.cancel();
+    _loading = _saving = _refreshRequested = _manualRefreshRequested = false;
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+    _loadError = authentication
+        ? 'Your session is no longer authorized. Sign out and sign in online again.'
+        : 'You no longer have access to this care circle. Return to Your care circles, or retry if you have been invited again.';
+    _stopWatching();
+    _notify();
+  }
+
   bool _current(int generation) => !_disposed && generation == _generation;
 
   void _stopWatching() {
@@ -312,22 +332,8 @@ class CloudCareSession extends CareState {
           if (!active() || update.circleId != circleId) return;
           if (update.membershipRevoked) {
             // Invalidate reads/writes already in flight before clearing the view.
-            _generation++;
-            _data = null;
-            _drafts.invalidate();
-            _offline = false;
-            _expiryTimer?.cancel();
-            _reconnectTimer?.cancel();
+            invalidateCircleAccess();
             unawaited(_purgeCache(authentication: false));
-            _loading = false;
-            _saving = false;
-            _refreshRequested = false;
-            _manualRefreshRequested = false;
-            _refreshTimer?.cancel();
-            _refreshTimer = null;
-            _loadError = 'You no longer have access to this care circle. Return to Your care circles, or retry if you have been invited again.';
-            _stopWatching();
-            _notify();
           } else {
             _requestRefresh();
           }

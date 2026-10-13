@@ -8,6 +8,7 @@ import 'design_tokens.dart';
 import 'supabase_config.dart';
 import '../features/auth/auth_gate.dart';
 import '../features/auth/auth_repository.dart';
+import '../features/reminders/reminder_repository.dart';
 
 class BantayCareApp extends StatelessWidget {
   const BantayCareApp({
@@ -17,6 +18,7 @@ class BantayCareApp extends StatelessWidget {
     this.auth,
     this.cloudFactory,
     this.offlineCache,
+    this.reminderRepository,
     this.config = const SupabaseConfig.environment(),
   });
 
@@ -25,6 +27,7 @@ class BantayCareApp extends StatelessWidget {
   final AuthRepository? auth;
   final CloudRepositoryFactory? cloudFactory;
   final OfflineCareCache? offlineCache;
+  final ReminderRepository? reminderRepository;
   final SupabaseConfig config;
 
   @override
@@ -43,6 +46,7 @@ class BantayCareApp extends StatelessWidget {
               auth: auth,
               cloudFactory: cloudFactory,
               offlineCache: offlineCache,
+              reminderRepository: reminderRepository,
               clock: clock,
             ),
     );

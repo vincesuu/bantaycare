@@ -1,10 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:allowBackup="false"
         android:label="bantaycare"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Inexact one-shot alarms only. Reopen the app after reboot to
+             revalidate expiry; do not blindly replay old alarms at boot. -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

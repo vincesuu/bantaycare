@@ -13,6 +13,11 @@ import '../care_circle/account_circles_page.dart';
 import 'auth_controller.dart';
 import 'auth_page.dart';
 import 'auth_repository.dart';
+import '../reminders/reminder_aware_cache.dart';
+import '../reminders/reminder_controller.dart';
+import '../reminders/reminder_repository.dart';
+import '../reminders/platform_reminder_repository.dart';
+import '../reminders/reminder_task_page.dart';
 
 typedef CloudRepositoryFactory = CloudRepository Function(String userId);
 
@@ -23,23 +28,38 @@ class AuthGate extends StatefulWidget {
     this.auth,
     this.cloudFactory,
     this.offlineCache,
+    this.reminderRepository,
     this.clock,
   });
   final SupabaseConfig config;
   final AuthRepository? auth;
   final CloudRepositoryFactory? cloudFactory;
   final OfflineCareCache? offlineCache;
+  final ReminderRepository? reminderRepository;
   final DateTime Function()? clock;
   @override
   State<AuthGate> createState() => _AuthGateState();
 }
 
 class _AuthGateState extends State<AuthGate> {
-  late final OfflineCareCache _cache =
+  late final OfflineCareCache _baseCache =
       widget.offlineCache ??
       (widget.auth != null
           ? const NoOfflineCareCache()
           : platformCareCache(project: widget.config.url));
+  late final _reminders = ReminderController(
+    cache: _baseCache,
+    clock: widget.clock,
+    repository:
+        widget.reminderRepository ??
+        (widget.auth == null && _baseCache.supported
+            ? platformReminderRepository(widget.config.url)
+            : const NoReminderRepository()),
+  );
+  late final OfflineCareCache _cache = ReminderAwareCache(
+    _baseCache,
+    _reminders,
+  );
   AuthController? _controller;
   String? _initializationError;
   bool _initializing = false;
@@ -48,6 +68,7 @@ class _AuthGateState extends State<AuthGate> {
   @override
   void initState() {
     super.initState();
+    _reminders.addListener(_scheduleReminderNavigation);
     unawaited(_initialize());
   }
 
@@ -81,6 +102,7 @@ class _AuthGateState extends State<AuthGate> {
         clock: widget.clock,
       );
       setState(() => _controller = controller);
+      controller.addListener(_scheduleReminderNavigation);
       unawaited(controller.start());
     } catch (_) {
       if (mounted) {
@@ -95,8 +117,54 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   void dispose() {
+    _controller?.removeListener(_scheduleReminderNavigation);
     _controller?.dispose();
+    _reminders.removeListener(_scheduleReminderNavigation);
+    _reminders.dispose();
     super.dispose();
+  }
+
+  bool _tapScheduled = false;
+  bool _openingReminder = false;
+  void _scheduleReminderNavigation() {
+    if (!mounted || _tapScheduled || _openingReminder) return;
+    _tapScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _tapScheduled = false;
+      final controller = _controller;
+      final identity = controller?.identity;
+      if (!mounted ||
+          controller == null ||
+          controller.restoring ||
+          controller.recovery ||
+          identity == null) {
+        return;
+      }
+      final target = _reminders.takeTap();
+      final navigator = _navigationKey.currentState;
+      if (target == null || target.userId != identity.id || navigator == null) {
+        return;
+      }
+      _openingReminder = true;
+      await navigator.push<void>(
+        MaterialPageRoute(
+          builder: (_) => ReminderTaskPage(
+            target: target,
+            repository:
+                widget.cloudFactory?.call(identity.id) ??
+                SupabaseCareRepository(Supabase.instance.client, identity.id),
+            cache: _cache,
+            clock: widget.clock,
+            isCurrentAccount: () =>
+                mounted &&
+                _controller?.identity?.id == target.userId &&
+                _controller?.recovery == false,
+          ),
+        ),
+      );
+      _openingReminder = false;
+      _scheduleReminderNavigation();
+    });
   }
 
   @override
@@ -137,7 +205,7 @@ class _AuthGateState extends State<AuthGate> {
       );
     }
     return ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge([controller, _reminders]),
       builder: (context, _) {
         Widget page;
         String scope;
@@ -190,6 +258,7 @@ class _AuthGateState extends State<AuthGate> {
             profileEmail: user.email,
             controller: controller,
             cache: _cache,
+            reminders: _reminders,
             clock: widget.clock,
             repository:
                 widget.cloudFactory?.call(user.id) ??
@@ -201,7 +270,7 @@ class _AuthGateState extends State<AuthGate> {
           _navigationScope = scope;
           _navigationKey = GlobalKey<NavigatorState>();
         }
-        return NavigatorPopHandler<Object?>(
+        final navigation = NavigatorPopHandler<Object?>(
           onPopWithResult: (result) =>
               unawaited(_navigationKey.currentState!.maybePop(result)),
           child: Navigator(
@@ -209,6 +278,35 @@ class _AuthGateState extends State<AuthGate> {
             pages: [MaterialPage<void>(key: ValueKey(scope), child: page)],
             onDidRemovePage: (_) {},
           ),
+        );
+        if (controller.identity != null || _reminders.error == null) {
+          return navigation;
+        }
+        return Column(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Material(
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(_reminders.error!),
+                      ),
+                      TextButton(
+                        onPressed: _reminders.retry,
+                        child: const Text('Retry local reminder cleanup'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Expanded(child: navigation),
+          ],
         );
       },
     );

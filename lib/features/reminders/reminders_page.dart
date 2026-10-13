@@ -1,0 +1,113 @@
+import 'package:flutter/material.dart';
+
+import '../../shared/widgets/care_page.dart';
+import 'reminder_controller.dart';
+
+class RemindersPage extends StatelessWidget {
+  const RemindersPage({
+    super.key,
+    required this.reminders,
+    required this.isCaregiver,
+  });
+  final ReminderController reminders;
+  final bool isCaregiver;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: reminders,
+    builder: (context, _) => Scaffold(
+      appBar: AppBar(title: const Text('Reminders')),
+      body: SafeArea(
+        child: CarePage(
+          children: [
+            Text(
+              'Task reminders on this device',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Get a notification for your assigned, unfinished future tasks. Lock-screen messages contain no patient names, task details, or care notes.',
+            ),
+            const SizedBox(height: 16),
+            if (!reminders.supported)
+              const Text(
+                'Local reminders are available on Android and iOS. This platform stays online-only.',
+              )
+            else if (!isCaregiver)
+              const Text(
+                'Task reminders are for caregiver accounts. Patient accounts do not receive them.',
+              )
+            else ...[
+              SwitchListTile.adaptive(
+                key: const ValueKey('enable-reminders'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Enable task reminders'),
+                subtitle: const Text(
+                  'Only on this device; no cloud push notifications.',
+                ),
+                value: reminders.enabled,
+                onChanged:
+                    reminders.busy || !reminders.canEnable && !reminders.enabled
+                    ? null
+                    : (value) => reminders.setEnabled(value),
+              ),
+              if (!reminders.canEnable)
+                const Text(
+                  'Sync a care circle online with your caregiver membership first. Verified access expires after 24 hours.',
+                ),
+              if (!reminders.permissionGranted) ...[
+                const Text(
+                  'Notifications are not allowed. Enabling reminders requests access. If you already denied access, allow BantayCare notifications in system settings, then return here.',
+                ),
+                TextButton.icon(
+                  key: const ValueKey('reminder-system-settings'),
+                  onPressed: reminders.busy ? null : reminders.openSettings,
+                  icon: const Icon(Icons.settings_outlined),
+                  label: const Text('Open notification settings'),
+                ),
+              ],
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  reminders.busy
+                      ? 'Updating local reminders…'
+                      : '${reminders.scheduledCount} reminders scheduled${reminders.deferredCount > 0 ? ', ${reminders.deferredCount} waiting for a scheduling slot' : ''}.',
+                ),
+              ),
+            ],
+            if (reminders.error != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  reminders.error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            if (reminders.supported)
+              TextButton.icon(
+                key: const ValueKey('refresh-reminders'),
+                onPressed: reminders.busy ? null : reminders.retry,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Check permission and reminders'),
+              ),
+            const SizedBox(height: 24),
+            const Text(
+              'Reminders include successfully synced circles on this device. Refresh each circle to get schedule, assignment, and membership changes from others.',
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Up to 60 nearest tasks are scheduled, only when due before the circle’s verified 24-hour access expires. Open and sync regularly to renew access and refill the schedule. Past-due tasks do not generate catch-up alerts.',
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Delivery may be delayed by battery saving or device settings. Exact-alarm access is not requested. On Android, force-stop or reboot can interrupt reminders; reopen the app to rebuild them.',
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Tapping a reminder requires internet to check your current account and circle access before opening the task. Other offline viewing and local drafts remain available within valid access.',
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

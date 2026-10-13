@@ -11,6 +11,8 @@ import '../../shared/state/care_state.dart';
 import '../../shared/state/cloud_care_session.dart';
 import '../../shared/widgets/care_page.dart';
 import '../auth/auth_controller.dart';
+import '../reminders/reminder_controller.dart';
+import '../reminders/reminders_page.dart';
 
 class AccountCirclesPage extends StatefulWidget {
   const AccountCirclesPage({
@@ -19,12 +21,14 @@ class AccountCirclesPage extends StatefulWidget {
     required this.controller,
     required this.repository,
     this.cache = const NoOfflineCareCache(),
+    this.reminders,
     this.clock,
   });
   final String profileEmail;
   final AuthController controller;
   final CloudRepository repository;
   final OfflineCareCache cache;
+  final ReminderController? reminders;
   final DateTime Function()? clock;
   @override
   State<AccountCirclesPage> createState() => _AccountCirclesPageState();
@@ -50,7 +54,20 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
   @override
   void initState() {
     super.initState();
+    widget.reminders?.addListener(_checkCircleAccess);
     unawaited(_load());
+  }
+
+  void _checkCircleAccess() {
+    final session = _session;
+    final reminders = widget.reminders;
+    if (_selected == null || session?.isLoaded != true || reminders == null) {
+      return;
+    }
+    final deniedAccount = reminders.userId != widget.controller.identity?.id;
+    if (deniedAccount || reminders.circleBlocked(_selected!)) {
+      session!.invalidateCircleAccess(authentication: deniedAccount);
+    }
   }
 
   Future<void> _load({String? select}) async {
@@ -260,6 +277,7 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
 
   @override
   void dispose() {
+    widget.reminders?.removeListener(_checkCircleAccess);
     _offlineExpiryTimer?.cancel();
     _session?.dispose();
     _code.dispose();
@@ -269,9 +287,25 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.controller,
+    listenable: Listenable.merge([
+      widget.controller,
+      if (widget.reminders != null) widget.reminders!,
+    ]),
     builder: (context, _) => _buildAccount(context),
   );
+
+  void _openReminders() {
+    final reminders = widget.reminders;
+    if (reminders == null) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => RemindersPage(
+          reminders: reminders,
+          isCaregiver: _profile?.role == 'caregiver',
+        ),
+      ),
+    );
+  }
 
   Widget _buildAccount(BuildContext context) {
     final session = _session;
@@ -286,14 +320,32 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
               key: ValueKey(_selected),
               child: CareShell(
                 accountError:
-                    widget.controller.error ?? widget.controller.cacheWarning,
+                    widget.controller.error ??
+                    widget.controller.cacheWarning ??
+                    widget.reminders?.error ??
+                    widget.reminders?.navigationMessage,
                 session: session,
                 accountActions: ListenableBuilder(
-                  listenable: widget.controller,
+                  listenable: Listenable.merge([
+                    widget.controller,
+                    if (widget.reminders != null) widget.reminders!,
+                  ]),
                   builder: (context, _) => Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(widget.profileEmail),
+                      if (widget.reminders != null) ...[
+                        TextButton.icon(
+                          key: const ValueKey('reminders-setting'),
+                          onPressed: _openReminders,
+                          icon: const Icon(Icons.notifications_outlined),
+                          label: const Text('Reminders'),
+                        ),
+                        if (widget.reminders!.error != null)
+                          Text(widget.reminders!.error!),
+                        if (widget.reminders!.navigationMessage != null)
+                          Text(widget.reminders!.navigationMessage!),
+                      ],
                       const SizedBox(height: 8),
                       TextButton.icon(
                         onPressed: _chooseCircle,
@@ -330,6 +382,12 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
       appBar: AppBar(
         title: const Text('Your care circles'),
         actions: [
+          if (widget.reminders != null)
+            IconButton(
+              tooltip: 'Reminders',
+              onPressed: _openReminders,
+              icon: const Icon(Icons.notifications_outlined),
+            ),
           IconButton(
             tooltip: 'Sign out',
             onPressed: widget.controller.busy ? null : widget.controller.logout,
