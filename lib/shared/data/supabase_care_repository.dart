@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/care_models.dart';
 import 'cloud_repository.dart';
+import 'connection_failure.dart';
 
 class SupabaseCareRepository implements CloudRepository {
   SupabaseCareRepository(this.client, this.userId);
@@ -13,26 +14,54 @@ class SupabaseCareRepository implements CloudRepository {
 
   void _checkIdentity() {
     if (client.auth.currentUser?.id != userId) {
-      throw StateError('Your account changed. Sign in again.');
+      throw const CloudAccessFailure(
+        'Your account changed. Sign in again.',
+        authentication: true,
+      );
     }
   }
 
-  Future<dynamic> _rpc(String name, Map<String, dynamic> params) async {
+  Future<T> _guard<T>(Future<T> Function() read) async {
     _checkIdentity();
     try {
-      final result = await client.rpc(name, params: params);
+      final result = await read();
       _checkIdentity();
       return result;
     } on PostgrestException catch (error) {
-      if (error.code == 'P0001' || error.code == '42501') {
+      if (error.code == '42501') throw CloudAccessFailure(error.message);
+      if ([
+        'PGRST301',
+        'PGRST302',
+        'PGRST303',
+        '401',
+        '403',
+      ].contains(error.code)) {
+        throw const CloudAccessFailure(
+          'Your session is no longer authorized. Sign in again.',
+          authentication: true,
+        );
+      }
+      if (error.code == 'P0001') {
         throw CloudRuleFailure(error.message);
+      }
+      rethrow;
+    } on AuthException catch (error) {
+      if (isConnectionFailure(error)) rethrow;
+      if (['400', '401', '403'].contains(error.statusCode)) {
+        throw const CloudAccessFailure(
+          'Your session is no longer authorized. Sign in again.',
+          authentication: true,
+        );
       }
       rethrow;
     }
   }
 
+  Future<dynamic> _rpc(String name, Map<String, dynamic> params) =>
+      _guard(() async => await client.rpc(name, params: params));
+
   @override
-  Future<AccountProfile> profile() async {
+  Future<AccountProfile> profile() => _guard(() async {
     _checkIdentity();
     final row = await client
         .from('profiles')
@@ -45,10 +74,10 @@ class SupabaseCareRepository implements CloudRepository {
       name: row['display_name'],
       role: row['role'],
     );
-  }
+  });
 
   @override
-  Future<List<CircleSummary>> circles() async {
+  Future<List<CircleSummary>> circles() => _guard(() async {
     _checkIdentity();
     final rows = await client
         .from('care_circles')
@@ -63,7 +92,7 @@ class SupabaseCareRepository implements CloudRepository {
           ),
         )
         .toList();
-  }
+  });
 
   @override
   Future<String> createCircle(String about) async =>

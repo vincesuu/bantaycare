@@ -27,7 +27,11 @@ class _HandoverEditorPageState extends State<HandoverEditorPage> {
   }
 
   Future<void> _submit() async {
-    if (_submitted || _formKey.currentState == null) return;
+    if (widget.session.isReadOnly ||
+        _submitted ||
+        _formKey.currentState == null) {
+      return;
+    }
     final invalid = _formKey.currentState!.validateGranularly();
     if (invalid.isNotEmpty) {
       await Scrollable.ensureVisible(
@@ -95,7 +99,7 @@ class _HandoverEditorPageState extends State<HandoverEditorPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextFormField(
-                    enabled: !_submitted,
+                    enabled: !_submitted && !widget.session.isReadOnly,
                     key: const ValueKey('handover-note'),
                     maxLength: 10000,
                     controller: _noteController,
@@ -131,7 +135,7 @@ class _HandoverEditorPageState extends State<HandoverEditorPage> {
                               child: Text(caregiver.name),
                             ),
                       ],
-                      onChanged: _submitted
+                      onChanged: widget.session.isReadOnly || _submitted
                           ? null
                           : (id) => setState(() => _recipientId = id),
                       validator: (value) =>
@@ -151,7 +155,9 @@ class _HandoverEditorPageState extends State<HandoverEditorPage> {
                     children: [
                       FilledButton(
                         key: const ValueKey('submit-handover'),
-                        onPressed: _submitted ? null : _submit,
+                        onPressed: widget.session.isReadOnly || _submitted
+                            ? null
+                            : _submit,
                         child: const Text('Submit handover'),
                       ),
                       TextButton(

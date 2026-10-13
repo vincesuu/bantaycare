@@ -245,7 +245,8 @@ class _TodayPageState extends State<TodayPage> {
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                     ),
                     onPressed:
-                        session.caregivers.isEmpty ||
+                        session.isReadOnly ||
+                            session.caregivers.isEmpty ||
                             (session.isSaving || session.isLoading)
                         ? null
                         : () => _openEditor(),
@@ -291,7 +292,9 @@ class _TodayPageState extends State<TodayPage> {
                             !session.canCompleteTasks
                         ? null
                         : () => session.recordCompletion(activities[index].id),
-                    onEdit: () => _openEditor(task: activities[index]),
+                    onEdit: session.isReadOnly
+                        ? null
+                        : () => _openEditor(task: activities[index]),
                     onDetails: () => _openDetails(activities[index]),
                   ),
                 ],

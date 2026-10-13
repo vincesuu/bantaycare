@@ -271,7 +271,10 @@ void main() {
     await _fillHandover(tester);
     await _tap(tester, _submit);
     expect(repository.data.handovers, hasLength(2));
-    expect(session.handovers, hasLength(1));
+    expect(
+      session.isLoaded,
+      isFalse,
+    ); // Online-only session has no mobile cache.
     expect(find.text('Handover sent to Test Recipient.'), findsNothing);
     expect(find.text('Handover details'), findsNothing);
     expect(

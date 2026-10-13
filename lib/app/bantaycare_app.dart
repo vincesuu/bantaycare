@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../shared/data/care_repository.dart';
+import '../shared/data/offline_care_cache.dart';
 import 'app_theme.dart';
 import 'care_shell.dart';
 import 'design_tokens.dart';
@@ -15,6 +16,7 @@ class BantayCareApp extends StatelessWidget {
     this.repository,
     this.auth,
     this.cloudFactory,
+    this.offlineCache,
     this.config = const SupabaseConfig.environment(),
   });
 
@@ -22,6 +24,7 @@ class BantayCareApp extends StatelessWidget {
   final CareRepository? repository;
   final AuthRepository? auth;
   final CloudRepositoryFactory? cloudFactory;
+  final OfflineCareCache? offlineCache;
   final SupabaseConfig config;
 
   @override
@@ -35,7 +38,13 @@ class BantayCareApp extends StatelessWidget {
           : child!,
       home: repository != null
           ? CareShell(clock: clock, repository: repository)
-          : AuthGate(config: config, auth: auth, cloudFactory: cloudFactory),
+          : AuthGate(
+              config: config,
+              auth: auth,
+              cloudFactory: cloudFactory,
+              offlineCache: offlineCache,
+              clock: clock,
+            ),
     );
   }
 }

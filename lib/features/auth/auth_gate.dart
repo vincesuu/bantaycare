@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../app/supabase_config.dart';
 import '../../shared/data/cloud_repository.dart';
+import '../../shared/data/offline_care_cache.dart';
+import '../../shared/data/encrypted_care_cache.dart';
 import '../../shared/data/supabase_care_repository.dart';
 import '../../shared/widgets/care_page.dart';
 import '../care_circle/account_circles_page.dart';
@@ -20,15 +22,24 @@ class AuthGate extends StatefulWidget {
     required this.config,
     this.auth,
     this.cloudFactory,
+    this.offlineCache,
+    this.clock,
   });
   final SupabaseConfig config;
   final AuthRepository? auth;
   final CloudRepositoryFactory? cloudFactory;
+  final OfflineCareCache? offlineCache;
+  final DateTime Function()? clock;
   @override
   State<AuthGate> createState() => _AuthGateState();
 }
 
 class _AuthGateState extends State<AuthGate> {
+  late final OfflineCareCache _cache =
+      widget.offlineCache ??
+      (widget.auth != null
+          ? const NoOfflineCareCache()
+          : platformCareCache(project: widget.config.url));
   AuthController? _controller;
   String? _initializationError;
   bool _initializing = false;
@@ -66,6 +77,8 @@ class _AuthGateState extends State<AuthGate> {
               Supabase.instance.client,
               widget.config.redirectUrl,
             ),
+        cache: _cache,
+        clock: widget.clock,
       );
       setState(() => _controller = controller);
       unawaited(controller.start());
@@ -147,6 +160,8 @@ class _AuthGateState extends State<AuthGate> {
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   Text(controller.error ?? 'Check your connection and retry.'),
+                  if (controller.cacheWarning != null)
+                    Text(controller.cacheWarning!),
                   FilledButton(
                     onPressed: controller.start,
                     child: const Text('Retry session restoration'),
@@ -174,6 +189,8 @@ class _AuthGateState extends State<AuthGate> {
             key: ValueKey(user.id),
             profileEmail: user.email,
             controller: controller,
+            cache: _cache,
+            clock: widget.clock,
             repository:
                 widget.cloudFactory?.call(user.id) ??
                 SupabaseCareRepository(Supabase.instance.client, user.id),

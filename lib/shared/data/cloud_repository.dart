@@ -5,6 +5,11 @@ class CloudRuleFailure implements Exception {
   final String message;
 }
 
+class CloudAccessFailure extends CloudRuleFailure {
+  const CloudAccessFailure(super.message, {this.authentication = false});
+  final bool authentication;
+}
+
 class AccountProfile {
   const AccountProfile({
     required this.id,

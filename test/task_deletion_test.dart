@@ -117,7 +117,10 @@ void main() {
       await session.load();
       expect(await session.deleteTask('task'), isFalse);
       expect(repository.data.tasks, isEmpty);
-      expect(session.tasks, hasLength(1));
+      expect(
+        session.isLoaded,
+        isFalse,
+      ); // Online-only session has no mobile cache.
       expect(session.saveError, contains('could not be confirmed'));
       expect(await session.deleteTask('task'), isFalse);
       expect(repository.deletionCalls, 1);

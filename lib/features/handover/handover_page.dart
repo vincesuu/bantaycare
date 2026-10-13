@@ -124,7 +124,7 @@ class _HandoverPageState extends State<HandoverPage> {
             label: const Text('Create handover'),
           ),
         ),
-        if (!session.canSendHandover)
+        if (!session.canSendHandover && !session.isReadOnly)
           const Text(
             'A caregiver account and another caregiver in this circle are needed to send a handover.',
           ),

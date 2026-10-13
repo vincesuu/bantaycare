@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../../app/care_shell.dart';
 import '../../shared/data/cloud_repository.dart';
+import '../../shared/data/offline_care_cache.dart';
+import '../../shared/data/connection_failure.dart';
+import '../../shared/widgets/offline_notice.dart';
+import '../../shared/state/care_state.dart';
 import '../../shared/state/cloud_care_session.dart';
 import '../../shared/widgets/care_page.dart';
 import '../auth/auth_controller.dart';
@@ -14,10 +18,14 @@ class AccountCirclesPage extends StatefulWidget {
     required this.profileEmail,
     required this.controller,
     required this.repository,
+    this.cache = const NoOfflineCareCache(),
+    this.clock,
   });
   final String profileEmail;
   final AuthController controller;
   final CloudRepository repository;
+  final OfflineCareCache cache;
+  final DateTime Function()? clock;
   @override
   State<AccountCirclesPage> createState() => _AccountCirclesPageState();
 }
@@ -29,6 +37,11 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
   String? _error;
   bool _loading = true;
   bool _busy = false;
+  bool _offlineAccount = false;
+  DateTime? _cachedAt;
+  Timer? _offlineExpiryTimer;
+  List<CachedCircle> _offlineCircles = [];
+  int _loadGeneration = 0;
   final _form = GlobalKey<FormState>();
   final _about = TextEditingController();
   final _code = TextEditingController();
@@ -41,35 +54,154 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
   }
 
   Future<void> _load({String? select}) async {
+    _offlineExpiryTimer?.cancel();
+    final generation = ++_loadGeneration;
+    final userId = widget.controller.identity?.id;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final profile = await widget.repository.profile();
-      final circles = await widget.repository.circles();
-      if (!mounted) return;
+      final profile = await widget.repository.profile().timeout(
+        const Duration(seconds: 15),
+      );
+      final circles = await widget.repository.circles().timeout(
+        const Duration(seconds: 15),
+      );
+      if (!mounted ||
+          generation != _loadGeneration ||
+          widget.controller.identity?.id != userId) {
+        return;
+      }
+      if (userId != null) {
+        // This list is an online, RLS-filtered membership check. Remove absent
+        // circles while preserving this user's other verified circles.
+        try {
+          for (final saved in await widget.cache.circles(userId)) {
+            if (!circles.any((c) => c.id == saved.circleId)) {
+              await widget.cache.removeCircle(userId, saved.circleId);
+            }
+          }
+        } catch (_) {
+          _error = 'Offline cache cleanup could not be confirmed. Reconnect and refresh before using cached care data.';
+        }
+      }
+      if (!mounted ||
+          generation != _loadGeneration ||
+          widget.controller.identity?.id != userId) {
+        return;
+      }
       setState(() {
         _profile = profile;
         _circles = circles;
+        _offlineAccount = false;
       });
       if (select != null && circles.any((c) => c.id == select)) {
         _open(select);
       } else if (_session == null && circles.length == 1) {
         _open(circles.single.id);
       }
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _error = 'Could not load your account and care circles. Check your connection and that the database migrations have been applied.',
-        );
+    } catch (error) {
+      if (!mounted ||
+          generation != _loadGeneration ||
+          widget.controller.identity?.id != userId) {
+        return;
+      }
+      if (isConnectionFailure(error) &&
+          userId != null &&
+          widget.cache.supported) {
+        try {
+          final saved = (await widget.cache.circles(userId))
+              .where((c) => c.validAt((widget.clock ?? DateTime.now)()))
+              .toList();
+          if (!mounted ||
+              generation != _loadGeneration ||
+              widget.controller.identity?.id != userId) {
+            return;
+          }
+          if (saved.isNotEmpty) {
+            _showOfflineCircles(saved, userId);
+            if (saved.length == 1) _open(saved.single.circleId);
+            return;
+          }
+        } catch (_) {
+          _error = 'Encrypted offline storage is unreadable or unavailable. Connect to the internet and retry.';
+        }
+      }
+      if (error is CloudAccessFailure && userId != null) {
+        try {
+          await widget.cache.clearUser(userId);
+        } catch (_) {
+          _error = 'Offline storage cleanup failed. Cached access is disabled; reconnect and retry.';
+        }
+      }
+      if (mounted && generation == _loadGeneration) {
+        setState(() {
+          _profile = null;
+          _circles = [];
+          _error ??= error is CloudAccessFailure
+              ? 'Account access was denied. Sign out and sign in online again.'
+              : 'Could not load your account and care circles. Internet is required unless verified offline data is available within 24 hours.';
+        });
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _loadGeneration) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  void _showOfflineCircles(List<CachedCircle> saved, String userId) {
+    _offlineExpiryTimer?.cancel();
+    final now = (widget.clock ?? DateTime.now)();
+    final fresh = saved.where((c) => c.validAt(now)).toList();
+    setState(() {
+      _offlineAccount = true;
+      _offlineCircles = fresh;
+      _circles = [
+        for (final c in fresh)
+          CircleSummary(id: c.circleId, patientName: c.data.patient.name),
+      ];
+      if (fresh.isEmpty) {
+        _profile = null;
+        _cachedAt = null;
+        _error = 'Offline access expired after 24 hours. Connect to the internet to verify membership and sync again.';
+      } else {
+        final member = fresh.first.data.members.firstWhere(
+          (m) => m.id == userId,
+        );
+        _profile = AccountProfile(
+          id: member.id,
+          name: member.name,
+          role: member.role,
+        );
+        _cachedAt = fresh
+            .map((c) => c.verifiedAt)
+            .reduce((a, b) => a.isBefore(b) ? a : b);
+      }
+    });
+    if (fresh.isNotEmpty) {
+      _offlineExpiryTimer = Timer(
+        _cachedAt!.toUtc().add(CachedCircle.lifetime).difference(now.toUtc()),
+        () {
+          if (mounted && _offlineAccount && _session == null) {
+            _showOfflineCircles(fresh, userId);
+          }
+        },
+      );
     }
   }
 
   void _open(String id) {
+    if (_offlineAccount &&
+        !_offlineCircles.any(
+          (c) =>
+              c.circleId == id && c.validAt((widget.clock ?? DateTime.now)()),
+        )) {
+      _showOfflineCircles(_offlineCircles, widget.controller.identity!.id);
+      return;
+    }
+    _offlineExpiryTimer?.cancel();
     _session?.dispose();
     setState(() {
       _selected = id;
@@ -78,6 +210,8 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
         repository: widget.repository,
         userId: _profile!.id,
         circleId: id,
+        cache: widget.cache,
+        clock: widget.clock,
       );
     });
   }
@@ -94,7 +228,7 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
   }
 
   Future<void> _submit() async {
-    if (_busy || !_form.currentState!.validate()) return;
+    if (_offlineAccount || _busy || !_form.currentState!.validate()) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -122,6 +256,7 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
 
   @override
   void dispose() {
+    _offlineExpiryTimer?.cancel();
     _session?.dispose();
     _code.dispose();
     _about.dispose();
@@ -146,7 +281,8 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
             MaterialPage<void>(
               key: ValueKey(_selected),
               child: CareShell(
-                accountError: widget.controller.error,
+                accountError:
+                    widget.controller.error ?? widget.controller.cacheWarning,
                 session: session,
                 accountActions: ListenableBuilder(
                   listenable: widget.controller,
@@ -164,6 +300,7 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
                         _InvitePanel(
                           repository: widget.repository,
                           circleId: _selected!,
+                          session: session,
                         ),
                       if (widget.controller.error != null)
                         Text(widget.controller.error!),
@@ -204,6 +341,7 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
               const Text('Loading your account…'),
             ] else ...[
               if (_profile != null) ...[
+                if (_offlineAccount) OfflineNotice(lastSyncedAt: _cachedAt),
                 Text(
                   'Hello, ${_profile!.name}',
                   style: Theme.of(context).textTheme.headlineSmall,
@@ -227,6 +365,8 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
               ],
               if (widget.controller.error != null)
                 Text(widget.controller.error!),
+              if (widget.controller.cacheWarning != null)
+                Text(widget.controller.cacheWarning!),
               OutlinedButton.icon(
                 onPressed: _busy ? null : () => _load(),
                 icon: const Icon(Icons.refresh),
@@ -237,12 +377,18 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
                   child: ListTile(
                     minVerticalPadding: 16,
                     title: Text(circle.patientName),
-                    subtitle: const Text('Open care circle'),
+                    subtitle: Text(
+                      _offlineAccount
+                          ? 'Open cached care circle'
+                          : 'Open care circle',
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _open(circle.id),
                   ),
                 ),
-              if (_profile != null && (!patient || _circles.isEmpty)) ...[
+              if (!_offlineAccount &&
+                  _profile != null &&
+                  (!patient || _circles.isEmpty)) ...[
                 const SizedBox(height: 20),
                 Text(
                   patient
@@ -311,9 +457,14 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
 }
 
 class _InvitePanel extends StatefulWidget {
-  const _InvitePanel({required this.repository, required this.circleId});
+  const _InvitePanel({
+    required this.repository,
+    required this.circleId,
+    required this.session,
+  });
   final CloudRepository repository;
   final String circleId;
+  final CareState session;
   @override
   State<_InvitePanel> createState() => _InvitePanelState();
 }
@@ -323,6 +474,7 @@ class _InvitePanelState extends State<_InvitePanel> {
   bool _busy = false;
   String? _error;
   Future<void> _create() async {
+    if (widget.session.isReadOnly || !widget.session.isLoaded) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -342,7 +494,12 @@ class _InvitePanelState extends State<_InvitePanel> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.session,
+    builder: (context, _) => _build(context),
+  );
+
+  Widget _build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const Divider(),
@@ -360,7 +517,10 @@ class _InvitePanelState extends State<_InvitePanel> {
         ),
       ],
       TextButton.icon(
-        onPressed: _busy ? null : _create,
+        onPressed:
+            _busy || widget.session.isReadOnly || !widget.session.isLoaded
+            ? null
+            : _create,
         icon: const Icon(Icons.person_add_alt),
         label: Text(_busy ? 'Creating invite…' : 'Create single-use invite'),
       ),

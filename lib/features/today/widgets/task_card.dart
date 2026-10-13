@@ -22,7 +22,7 @@ class TaskCard extends StatelessWidget {
   final String? completedBy;
   final DateTime now;
   final VoidCallback? onComplete;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
   final VoidCallback onDetails;
 
   @override

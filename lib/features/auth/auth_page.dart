@@ -180,6 +180,13 @@ class _AuthPageState extends State<AuthPage> {
               : null,
         ),
         const SizedBox(height: 24),
+        if (widget.controller.cacheWarning != null) ...[
+          CareEmptyState(
+            title: 'Offline storage unavailable',
+            message: widget.controller.cacheWarning!,
+          ),
+          const SizedBox(height: 16),
+        ],
         if (widget.controller.error != null) ...[
           CareEmptyState(
             title: 'Please try again',

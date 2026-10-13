@@ -6,6 +6,8 @@ import 'package:bantaycare/shared/models/care_models.dart';
 
 // Fictional, test-only accounts. Production never constructs this backend.
 class FakeAuthRepository implements AuthRepository {
+  @override
+  AuthIdentity? get localIdentity => user;
   final events = StreamController<AuthNotice>.broadcast(sync: true);
   AuthIdentity? user;
   Object? failure;

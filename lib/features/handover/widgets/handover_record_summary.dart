@@ -158,7 +158,9 @@ class HandoverRecordSummary extends StatelessWidget {
             if (!canAcknowledge) ...[
               const SizedBox(height: 8),
               Text(
-                session.isDemo
+                session.isReadOnly
+                    ? 'Connect to the internet to acknowledge this handover.'
+                    : session.isDemo
                     ? 'Switch to ${incoming.name} in Care Circle to acknowledge.'
                     : 'Only ${incoming.name} can acknowledge this handover.',
               ),

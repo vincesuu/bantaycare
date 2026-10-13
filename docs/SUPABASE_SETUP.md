@@ -328,16 +328,21 @@ granting wider access. Live hosted accounts were not inspected by these tests.
 
 ## Caregiver removal migration
 
-**Deployment status: unconfirmed.** Migration 006 has not been applied by this
-backup, and its hosted testing remains unconfirmed.
+**Deployment status: applied successfully, as reported by the user on
+2026-10-13.** The user also reports working caregiver removal on the Android
+emulator. This backup does not apply migrations or independently inspect the
+hosted database. The detailed isolation, revocation and concurrency checks below
+remain outstanding.
 
-Apply `20261011000600_caregiver_removal.sql` after migrations `00100` through
-`00500`, using the normal migration runner (`supabase db push`) or the complete
+For a new environment, apply `20261011000600_caregiver_removal.sql` after
+migrations `00100` through `00500`, using the normal migration runner
+(`supabase db push`) or the complete
 file in the Supabase SQL editor. Never edit already applied migrations or reset
 care data. Update all app sessions before using removal: pending assignments and
 new snapshots can now contain a null assignee, which older app versions cannot
 display. No additional package, publication table, Auth setting or service-role
-credential in Flutter is required.
+credential in Flutter is required. Do not reapply 006 to the project where its
+deployment has already succeeded.
 
 Only the current patient owner can call
 `remove_circle_caregiver(p_circle_id, p_caregiver_id)`. The RPC rejects the owner,
@@ -383,7 +388,14 @@ refresh verifies access again. This is not a global logout or account deletion.
 
 ### Hosted caregiver removal checks (not performed locally)
 
-1. Deploy migration `00600` and update clients. Use a patient owner and two
+Basic caregiver removal is user-reported working on the Android emulator. This
+does not mark the complete checklist verified. Offline reopening and automatic
+sync after reconnect are also reported working; physical-device, iOS, manual
+cache-expiry and offline-revocation checks remain unverified. See
+[offline verification](OFFLINE_ACCESS.md#verification-and-remaining-device-checks).
+
+1. Confirm migration `00600` is installed and update clients; the user reports it
+   already applied successfully in their project. Use a patient owner and two
    caregivers, with one caregiver also belonging to a different patient's circle.
 2. Create pending assignments for the caregiver, a completed task attributed to
    them, original snapshots, acknowledged/canceled history, and an awaiting
@@ -411,7 +423,8 @@ write/removal outcomes. The upgrade test checks existing data and snapshot-only
 identity backfill. Flutter tests cover the confirmation, failure feedback, history,
 editor selection invalidation, Realtime clearing and navigation to another circle.
 These tests use PGlite on one database connection and Auth/cloud test doubles;
-hosted Auth, Realtime delivery and simultaneous transactions remain unverified.
+full hosted Auth, two-device Realtime delivery and simultaneous transactions
+remain unverified beyond the specific user-reported emulator flows above.
 
 ## Flutter configuration
 
@@ -495,10 +508,14 @@ the member sender/time/reason once. These terminal actions are mutually exclusiv
 Completed tasks cannot be edited, deleted or completed again. Only the patient
 owner and caregiver members can delete pending tasks; deletion preserves history.
 
-Cloud care data is cached **in memory only**, scoped by both user ID and circle
-ID. Circle/auth changes, logout and a failed membership refresh discard the view.
-Late responses cannot refill a disposed or revoked session. Supabase persists the auth
-session/PKCE verifier; sign-out clears the local auth session.
+Cloud care views are scoped by user ID and circle ID. Android/iOS also support a
+separate encrypted, read-only cache for less than 24 hours after online membership
+verification; web/desktop remain online-only. Confirmed access denial never falls
+back to cached data. Logout/account change purge cached access; circle revocation
+clears that circle while preserving other memberships. Late responses cannot refill
+a disposed or revoked session. Reconnect verifies membership before restoring live
+data/writes. Supabase's auth session/PKCE persistence remains separate. See
+[offline access](OFFLINE_ACCESS.md) for platform setup, limitations, and device tests.
 
 The old **`bantaycare_demo` Hive store stays untouched**. Production routes never
 open it or upload/import it. Explicit legacy repository injection remains for
@@ -536,12 +553,15 @@ unavailable recipients, other-circle isolation and existing Realtime tombstones.
 Cancellation tests check sender-only
 authorization/current membership, reason validation, server actor/time, immutable
 contents, restoration, Realtime signals, duplicate rejection and both ordered
-outcomes against acknowledgment. **192 Flutter tests** pass, including caregiver
+outcomes against acknowledgment. The original **192 Flutter tests** cover caregiver
 removal confirmation/authorization, pending reassignment, preserved historical
 identities, unavailable recipients, failed writes, Realtime revocation and other-circle
 navigation, plus cancellation
 confirmation/validation, restricted controls, canceled history/counts, deleted-task
 snapshots, failed/lost responses, reconnect refresh and revocation during writes.
+The current client also adds offline-cache tests; see the [README verification
+status](../README.md#verification) for the latest run and
+[offline device checklist](OFFLINE_ACCESS.md#verification-and-remaining-device-checks).
 Deletion tests exercise member/owner authorization,
 direct-write denial, snapshot insertion integrity, history preservation, restoration,
 Realtime signals, and both ordered outcomes of completion/deletion. Flutter tests

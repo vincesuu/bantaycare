@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../shared/data/connection_failure.dart';
+
 class AuthIdentity {
   const AuthIdentity(this.id, this.email);
   final String id;
@@ -7,12 +9,19 @@ class AuthIdentity {
 }
 
 class AuthNotice {
-  const AuthNotice(this.identity, {this.recovery = false});
+  const AuthNotice(
+    this.identity, {
+    this.recovery = false,
+    this.initial = false,
+  });
   final AuthIdentity? identity;
   final bool recovery;
+  final bool initial;
 }
 
 abstract class AuthRepository {
+  /// Existing SDK session only; never derived from a cached care profile.
+  AuthIdentity? get localIdentity;
   Stream<AuthNotice> get changes;
   Future<AuthIdentity?> restore();
   Future<AuthIdentity> login(String email, String password);
@@ -37,16 +46,23 @@ class SupabaseAuthRepository implements AuthRepository {
   AuthIdentity? _identity(User? user) =>
       user == null ? null : AuthIdentity(user.id, user.email ?? '');
   @override
+  AuthIdentity? get localIdentity =>
+      _identity(client.auth.currentSession?.user);
+  @override
   Stream<AuthNotice> get changes => client.auth.onAuthStateChange.map(
     (state) => AuthNotice(
       _identity(state.session?.user),
       recovery: state.event == AuthChangeEvent.passwordRecovery,
+      initial: state.event == AuthChangeEvent.initialSession,
     ),
   );
   @override
   Future<AuthIdentity?> restore() async {
     if (client.auth.currentSession == null) return null;
-    // Validate restored credentials with Auth instead of trusting a cached profile.
+    if (client.auth.currentSession!.isExpired) {
+      await client.auth.refreshSession();
+    }
+    // The controller decides whether a transport failure permits cached access.
     return _identity((await client.auth.getUser()).user);
   }
 
@@ -88,7 +104,16 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> logout() => client.auth.signOut(scope: SignOutScope.local);
+  Future<void> logout() async {
+    try {
+      await client.auth.signOut(scope: SignOutScope.local);
+    } catch (error) {
+      // This SDK clears local session storage before contacting Auth sign-out.
+      if (!isConnectionFailure(error) || client.auth.currentSession != null) {
+        rethrow;
+      }
+    }
+  }
 }
 
 String authError(Object error) {

@@ -210,6 +210,8 @@ class _CareShellState extends State<CareShell> with WidgetsBindingObserver {
                   ),
                 ),
                 if (_session.isLoading ||
+                    _session.isOffline ||
+                    _session.cacheError != null ||
                     _session.isSaving ||
                     _session.isResetting ||
                     _session.saveError != null ||

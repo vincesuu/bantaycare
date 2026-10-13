@@ -12,6 +12,10 @@ abstract class CareState extends ChangeNotifier {
   String? get loadError;
   String? get saveError;
   String? get realtimeError => null;
+  bool get isReadOnly => false;
+  bool get isOffline => false;
+  DateTime? get lastSyncedAt => null;
+  String? get cacheError => null;
   Patient get patient;
   List<Caregiver> get caregivers;
   List<CareTask> get tasks;

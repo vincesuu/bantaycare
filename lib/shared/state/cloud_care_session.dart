@@ -1,19 +1,39 @@
 import 'dart:async';
 
 import '../data/cloud_repository.dart';
+import '../data/connection_failure.dart';
+import '../data/offline_care_cache.dart';
 import '../models/care_models.dart';
 import 'care_state.dart';
 
-/// A user AND circle scoped, memory-only view. Never touches the Hive demo box.
+/// User/circle scoped live data with optional verified, read-only mobile cache.
 class CloudCareSession extends CareState {
   CloudCareSession({
     required this.repository,
     required this.userId,
     required this.circleId,
-  });
+    this.cache = const NoOfflineCareCache(),
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
   final CloudRepository repository;
   final String userId;
   final String circleId;
+  final OfflineCareCache cache;
+  final DateTime Function() _clock;
+  bool _offline = false;
+  bool _verificationPending = false;
+  DateTime? _lastSyncedAt;
+  String? _cacheError;
+  Timer? _expiryTimer;
+  Timer? _reconnectTimer;
+  @override
+  bool get isOffline => _offline;
+  @override
+  bool get isReadOnly => _offline || _verificationPending;
+  @override
+  DateTime? get lastSyncedAt => _lastSyncedAt;
+  @override
+  String? get cacheError => _cacheError;
   CircleData? _data;
   bool _loading = false;
   bool _saving = false;
@@ -30,9 +50,16 @@ class CloudCareSession extends CareState {
   String? _saveError;
   String? _realtimeError;
   @override
-  DateTime get date => DateTime.now();
+  DateTime get date => _clock();
   @override
-  bool get isLoaded => _data != null;
+  bool get isLoaded =>
+      _data != null &&
+      (!_offline ||
+          (_lastSyncedAt != null &&
+              _clock().toUtc().difference(_lastSyncedAt!.toUtc()) >=
+                  Duration.zero &&
+              _clock().toUtc().difference(_lastSyncedAt!.toUtc()) <
+                  CachedCircle.lifetime));
   @override
   bool get isLoading => _loading;
   @override
@@ -72,6 +99,7 @@ class CloudCareSession extends CareState {
       !_saving &&
       !_loading &&
       !_needsRefresh &&
+      !isReadOnly &&
       userId == patient.id &&
       id != patient.id &&
       caregivers.any((c) => c.id == id);
@@ -95,11 +123,13 @@ class CloudCareSession extends CareState {
       !_saving &&
       !_loading &&
       !_needsRefresh &&
+      !isReadOnly &&
       handovers.any(
         (h) => h.id == id && h.incomingCaregiverId == userId && h.isAwaiting,
       );
   @override
-  bool get canCompleteTasks => isLoaded && activeCaregiver.role == 'caregiver';
+  bool get canCompleteTasks =>
+      isLoaded && !isReadOnly && activeCaregiver.role == 'caregiver';
 
   @override
   bool canCancelHandover(String id) =>
@@ -108,6 +138,7 @@ class CloudCareSession extends CareState {
       !_saving &&
       !_loading &&
       !_needsRefresh &&
+      !isReadOnly &&
       handovers.any(
         (h) => h.id == id && h.outgoingCaregiverId == userId && h.isAwaiting,
       );
@@ -129,6 +160,7 @@ class CloudCareSession extends CareState {
       !_saving &&
       !_loading &&
       !_needsRefresh &&
+      !isReadOnly &&
       (userId == patient.id || activeCaregiver.role == 'caregiver') &&
       tasks.any((task) => task.id == id && !task.isComplete);
 
@@ -168,6 +200,10 @@ class CloudCareSession extends CareState {
             // Invalidate reads/writes already in flight before clearing the view.
             _generation++;
             _data = null;
+            _offline = false;
+            _expiryTimer?.cancel();
+            _reconnectTimer?.cancel();
+            unawaited(_purgeCache(authentication: false));
             _loading = false;
             _saving = false;
             _refreshRequested = false;
@@ -184,12 +220,13 @@ class CloudCareSession extends CareState {
         onConnection: (connection) {
           if (!active()) return;
           _disconnected = connection == CircleConnection.disconnected;
+          if (_disconnected) _verificationPending = true;
           _realtimeError = _disconnected
               ? 'Live updates are disconnected. Use Refresh care data to check for changes or retry the connection.'
               : null;
           _notify();
           // Every successful join, including reconnect, closes the read/subscribe gap.
-          if (!_disconnected) _requestRefresh();
+          _requestRefresh();
         },
       );
       if (active()) {
@@ -216,15 +253,114 @@ class CloudCareSession extends CareState {
   }
 
   Future<CircleData> _readVerified() async {
-    final data = await repository.readCircle(circleId);
+    final data = await repository
+        .readCircle(circleId)
+        .timeout(const Duration(seconds: 15));
     if (!data.members.any((member) => member.id == userId)) {
-      throw StateError('Membership missing');
+      throw const CloudAccessFailure(
+        'You no longer have access to this care circle.',
+      );
     }
     return data;
   }
 
   @override
   Future<void> load() => _refresh(manual: true);
+
+  Future<void> _purgeCache({required bool authentication}) async {
+    try {
+      if (authentication) {
+        await cache.clearUser(userId);
+      } else {
+        await cache.removeCircle(userId, circleId);
+      }
+    } catch (_) {
+      _cacheError = 'Offline storage cleanup failed. Cached access is disabled; reconnect and retry.';
+      _notify();
+    }
+  }
+
+  Future<void> _acceptOnline(CircleData data, int generation) async {
+    if (!_current(generation)) return;
+    final synced = _clock().toUtc();
+    _data = data;
+    _offline = false;
+    _verificationPending = false;
+    _lastSyncedAt = synced;
+    _expiryTimer?.cancel();
+    _reconnectTimer?.cancel();
+    _cacheError = null;
+    try {
+      await cache.save(
+        CachedCircle(
+          userId: userId,
+          circleId: circleId,
+          verifiedAt: synced,
+          data: data,
+        ),
+      );
+    } catch (_) {
+      if (_current(generation)) _cacheError = 'Care data is live, but encrypted offline storage could not be updated. Offline access may be unavailable.';
+    }
+  }
+
+  Future<void> _handleReadFailure(Object error, int generation) async {
+    if (!_current(generation)) return;
+    _data = null;
+    _offline = false;
+    _expiryTimer?.cancel();
+    _reconnectTimer?.cancel();
+    if (error is CloudAccessFailure) {
+      _loadError = error.authentication
+          ? 'Your session is no longer authorized. Sign out and sign in online again.'
+          : 'You no longer have access to this care circle. Return to Your care circles.';
+      _notify();
+      await _purgeCache(authentication: error.authentication);
+      return;
+    }
+    if (isConnectionFailure(error) && cache.supported) {
+      try {
+        final saved = await cache.read(userId, circleId);
+        if (!_current(generation)) return;
+        if (saved != null &&
+            saved.userId == userId &&
+            saved.circleId == circleId &&
+            saved.validAt(_clock())) {
+          _data = saved.data;
+          _lastSyncedAt = saved.verifiedAt;
+          _offline = true;
+          _loadError = null;
+          _expiryTimer = Timer(
+            saved.verifiedAt
+                .toUtc()
+                .add(CachedCircle.lifetime)
+                .difference(_clock().toUtc()),
+            () {
+              if (!_disposed && _offline) {
+                _data = null;
+                _loadError = 'Offline access expired after 24 hours. Connect to the internet to verify membership and sync again.';
+                _reconnectTimer?.cancel();
+                _notify();
+              }
+            },
+          );
+          _reconnectTimer = Timer.periodic(
+            const Duration(seconds: 30),
+            (_) => _requestRefresh(),
+          );
+          return;
+        }
+        _loadError = 'Internet is required. No verified offline data is available for this account and circle within the 24-hour limit.';
+        return;
+      } catch (_) {
+        if (!_current(generation)) return;
+        _cacheError = 'Encrypted offline storage is unreadable or unavailable. Reconnect to load care data.';
+      }
+    }
+    _loadError = isConnectionFailure(error)
+        ? 'Could not connect. Check your internet connection and retry.'
+        : 'Could not load this care circle. Check your connection and membership, then retry.';
+  }
 
   Future<void> _refresh({required bool manual}) async {
     if (_disposed) return;
@@ -247,17 +383,16 @@ class CloudCareSession extends CareState {
     try {
       final data = await _readVerified();
       if (!_current(generation)) return;
-      _data = data;
+      await _acceptOnline(data, generation);
+      if (!_current(generation)) return;
       // Automatic reads must not erase an unconfirmed-write warning.
       if (manual || !_needsRefresh) {
         _saveError = null;
         _needsRefresh = false;
       }
-    } catch (_) {
+    } catch (error) {
       if (!_current(generation)) return;
-      // Clear a stale view when membership can no longer be verified.
-      _data = null;
-      _loadError = 'Could not load this care circle. Check your connection and membership, then retry.';
+      await _handleReadFailure(error, generation);
     } finally {
       if (_current(generation)) {
         _loading = false;
@@ -268,7 +403,12 @@ class CloudCareSession extends CareState {
   }
 
   Future<T?> _write<T>(Future<T> Function() action) async {
-    if (_saving || _loading || _disposed || !isLoaded || _needsRefresh) {
+    if (_saving ||
+        _loading ||
+        _disposed ||
+        !isLoaded ||
+        _needsRefresh ||
+        isReadOnly) {
       return null;
     }
     _saving = true;
@@ -281,17 +421,20 @@ class CloudCareSession extends CareState {
       try {
         final refreshed = await _readVerified();
         if (!_current(generation)) return null;
-        _data = refreshed;
-      } catch (_) {
+        await _acceptOnline(refreshed, generation);
+      } catch (error) {
         if (_current(generation)) {
-          _data = null;
-          _loadError = 'Could not verify access after saving. Check your connection and membership, then refresh care data.';
+          await _handleReadFailure(error, generation);
         }
         rethrow;
       }
       return result;
     } catch (error) {
       if (!_current(generation)) return null;
+      if (error is CloudAccessFailure || isConnectionFailure(error)) {
+        await _handleReadFailure(error, generation);
+        if (!_current(generation)) return null;
+      }
       _needsRefresh = true;
       _saveError = error is CloudRuleFailure
           ? '${error.message} Refresh care data before trying again.'
@@ -360,9 +503,12 @@ class CloudCareSession extends CareState {
 
   @override
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
     _generation++;
     _refreshTimer?.cancel();
+    _expiryTimer?.cancel();
+    _reconnectTimer?.cancel();
     _stopWatching();
     _data = null;
     super.dispose();

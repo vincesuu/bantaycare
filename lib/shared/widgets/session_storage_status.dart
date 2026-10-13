@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/design_tokens.dart';
 
 import '../state/care_state.dart';
+import 'offline_notice.dart';
 
 class SessionStorageStatus extends StatelessWidget {
   const SessionStorageStatus({super.key, required this.session});
@@ -15,10 +16,15 @@ class SessionStorageStatus extends StatelessWidget {
       listenable: session,
       builder: (context, child) {
         final error =
-            session.resetError ?? session.saveError ?? session.realtimeError;
+            session.resetError ??
+            session.saveError ??
+            session.cacheError ??
+            session.realtimeError;
         final busy =
             session.isLoading || session.isSaving || session.isResetting;
-        if (error == null && !busy) return const SizedBox.shrink();
+        if (error == null && !busy && !session.isOffline) {
+          return const SizedBox.shrink();
+        }
         final colors = Theme.of(context).colorScheme;
         return Semantics(
           liveRegion: true,
@@ -31,6 +37,15 @@ class SessionStorageStatus extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (session.isOffline) ...[
+                  OfflineNotice(lastSyncedAt: session.lastSyncedAt),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: busy ? null : session.load,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Reconnect and sync'),
+                  ),
+                ],
                 if (busy) ...[
                   Text(
                     session.isLoading
@@ -47,6 +62,11 @@ class SessionStorageStatus extends StatelessWidget {
                 ],
                 if (error != null) ...[
                   Text(error, style: TextStyle(color: colors.onErrorContainer)),
+                  if (session.cacheError != null && session.cacheError != error)
+                    Text(
+                      session.cacheError!,
+                      style: TextStyle(color: colors.onErrorContainer),
+                    ),
                   if (session.hasUnsavedChanges || !session.isDemo)
                     Align(
                       alignment: Alignment.centerLeft,

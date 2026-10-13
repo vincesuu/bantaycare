@@ -148,19 +148,23 @@ class TaskDetailPage extends StatelessWidget {
                         icon: const Icon(Icons.check),
                         label: const Text('Mark complete'),
                       ),
-                      if (!session.canCompleteTasks)
+                      if (!session.canCompleteTasks && !session.isReadOnly)
                         const Text(
                           'A caregiver account must complete this task.',
                         ),
                       const SizedBox(height: 8),
                       OutlinedButton.icon(
                         key: ValueKey('detail-edit-${task.id}'),
-                        onPressed: () => Navigator.of(context).push<String>(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                TaskEditorPage(session: session, task: task),
-                          ),
-                        ),
+                        onPressed: session.isReadOnly
+                            ? null
+                            : () => Navigator.of(context).push<String>(
+                                MaterialPageRoute(
+                                  builder: (_) => TaskEditorPage(
+                                    session: session,
+                                    task: task,
+                                  ),
+                                ),
+                              ),
                         icon: const Icon(Icons.edit_outlined),
                         label: const Text('Edit task'),
                       ),

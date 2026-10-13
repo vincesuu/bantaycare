@@ -17,20 +17,20 @@ Start with [Supabase setup](docs/SUPABASE_SETUP.md): apply the versioned SQL mig
 - Handover history labels sent/received records, shows the newest first, and gives every circle member a clear details action. Successful creation confirms the recipient and opens the exact saved record. Original snapshots and current task status remain separate; deleted tasks show **Task deleted** without an invented deletion actor/time.
 - View history provides direct access below the review queue. All/Received/Sent filters include awaiting, acknowledged and canceled records in the selected circle; terminal records leave review counts while retaining their details. Timeline entries size naturally for wrapped cancellation metadata.
 - Only the original sender, still a circle member, can cancel an awaiting handover after confirmation with a reason. The server records actor/time and makes cancellation and acknowledgment mutually exclusive, once. Canceled history preserves notes/snapshots, displays its cancellation details, and leaves awaiting-review counts; existing Realtime signals refresh other members.
-- Cloud writes await confirmation. A memory cache scoped by user/circle is cleared on logout/scope changes; refresh and errors are explicit.
+- Cloud writes await confirmation and are never queued offline. Android/iOS support encrypted, read-only cached care data for up to 24 hours after online membership verification, with a platform-protected key, user/circle isolation, last-sync messaging, expiry guards, and cleanup on logout/account change/revocation. Reconnect verifies membership before restoring writes. Web/desktop remain online-only. See [offline access and platform setup](docs/OFFLINE_ACCESS.md).
 - Active-circle Realtime signals refresh tasks, handovers and memberships. Events are coalesced; reconnects refresh missed changes. Revocation clears inaccessible data, and old subscriptions/responses cannot repopulate another account/circle.
 - The former Hive demo stays isolated on the device and is never uploaded or seeded into authenticated accounts.
 - Versioned SQL migrations define profiles, circles, memberships, invitations, tasks, handovers, immutable task snapshots, RLS, and server-validated commands using authenticated identity and server timestamps.
 
-Architecture: thin `main.dart`, shared theme/tokens/images, feature folders, testable Auth/cloud repositories, and a shared `CareState` UI contract. The legacy Hive repository remains to preserve old demo data and regression tests. No service-role credentials belong in this app.
+Architecture: thin `main.dart`, shared theme/tokens/images, feature folders, testable Auth/cloud/offline-cache repositories, and a shared `CareState` UI contract. The encrypted authenticated cache uses a separate Hive box/path from the legacy demo repository. No service-role credentials belong in this app.
 
 ## Verification
 
 ### Automated checks — passed locally
 
 - Dart formatting and `flutter analyze` with no issues.
-- **192 Flutter tests**, covering selected-date boundaries/creation, authentication routing, membership isolation, task editing/completion/deletion, Realtime refresh/cleanup, handover creation/access, recipient-only acknowledgment, sender-only cancellation, and owner-only caregiver removal. Removal regressions cover confirmation/counts, failures, retained history, pending reassignment, invalidated editor selections, active-circle clearing and navigation to another circle. Navigation and accessibility checks include layouts at 320dp/200% text with keyboard insets.
-- **189 pgTAP assertions** and **28 upgrade checks**: 8 for Realtime, 5 for task deletion, 6 for handover cancellation, and 9 for caregiver removal. These check authorization, revoked reads/writes, pending unassignment, cross-circle isolation, minimal historical identities, immutable snapshots, cancellation audit fields, existing-data preservation, and ordered write/status outcomes.
+- **224 Flutter tests passed**, covering selected-date boundaries/creation, authentication routing, membership isolation, task editing/completion/deletion, Realtime refresh/cleanup, handover access/acknowledgment/cancellation, and owner-only caregiver removal. The 32 new offline tests cover encrypted-file restart, expiry, account/circle/project isolation, denied access, logout, reconnect, failed writes without replay, and small-screen/large-text layouts. Native secure storage is replaced by a test double in automated tests.
+- **Previously passed; not rerun for this client-only change:** 189 pgTAP assertions and 28 upgrade checks (8 Realtime, 5 task deletion, 6 cancellation, 9 caregiver removal). No SQL changed. These check authorization, revoked reads/writes, pending unassignment, cross-circle isolation, minimal historical identities, immutable snapshots, cancellation fields, existing-data preservation, and ordered outcomes.
 
 Flutter authentication/cloud tests use test doubles. Database tests run in PGlite with a minimal Auth stub on one database connection; they do not run Supabase Auth, PostgREST, hosted Realtime WebSockets, email delivery, or simultaneous transactions. These results do not establish that hosted multi-account workflows work.
 
@@ -38,18 +38,27 @@ To reproduce, run `dart format --output=none --set-exit-if-changed lib test`, `f
 
 ### Manually verified
 
-Rendered welcome, login, and signup screens were visually inspected during earlier UI work. The current schedule, deletion, cancellation, history, and caregiver removal changes were checked through automated widget tests; no hosted patient/caregiver workflow is marked manually verified. The previous backup review also checked the Git diff, ignore rules, and placeholder configuration examples without reading private configuration values.
+On **2026-10-13**, the user reported that **migration 006 was applied successfully** and that the following flows work on the **Android emulator**:
+
+- Caregiver removal works.
+- Offline records remain available after reopening the app.
+- Automatic sync resumes after reconnecting.
+
+These are user-reported results, not independently repeated during this backup. Physical-device, iOS, manual cache-expiry, and offline-revocation checks remain **unverified**, as do native secure-storage guarantees, signing, and backup/transfer behavior. Automated expiry/revocation tests passing does not establish those device-level results.
+
+Rendered welcome, login, and signup screens were visually inspected during earlier UI work. Other care workflows retain their automated coverage; the complete hosted multi-account checklist remains outstanding. The backup review checks ignore rules and placeholder configuration examples without printing private values.
 
 ### Outstanding hosted tests and setup
 
-**Migration 006 deployment and hosted testing are unconfirmed.** This backup does not apply migrations or verify the hosted database.
+**Migration 006 is applied successfully, as reported by the user.** Basic caregiver removal and Android emulator offline reopening/reconnect sync are reported working. The remaining detailed hosted/device checks below are not implied by those results. This backup does not apply migrations or independently inspect the hosted database.
 
-1. Deploy unapplied migrations in filename order, through `20261011000600_caregiver_removal.sql`. Update all app sessions before using removal so they support null assignments and historical identities. Applied migrations are unchanged and no data reset is needed. See [Supabase setup](docs/SUPABASE_SETUP.md).
+1. For a new environment, deploy migrations in filename order through `20261011000600_caregiver_removal.sql`; do not reapply 006 to the project where it has already succeeded. Keep all app sessions updated for null assignments and historical identities. Applied migration files are unchanged and no data reset is needed. See [Supabase setup](docs/SUPABASE_SETUP.md).
 2. **Email delivery setup is still pending.** Configure the Supabase email provider/SMTP, sender, confirmation/reset templates, and redirect allowlist. Verify real signup confirmation, resend, and password-reset delivery and callbacks on the requesting device.
 3. **Test a hosted patient and two caregivers.** Create and confirm three separate accounts. The patient creates a circle and two distinct invites; each caregiver redeems their own invite. Check malformed, expired, and reused codes, and confirm that another patient's circle stays inaccessible. Verify selected local dates, assignments, editing, and completion across sessions.
 4. **Test hosted handovers end to end.** Follow the [handover access checklist](docs/SUPABASE_SETUP.md#handover-history-and-access). Send from caregiver A to B and verify confirmation, automatic opening, and All/Received/Sent history. Verify only B can acknowledge once and acknowledgment never completes tasks. Separately cancel an awaiting handover as A, then log in as B and open its canceled history/details in the same circle; verify reason/actor/time and unavailable acknowledgment. Check snapshot preservation and **Task deleted** after pending-task deletion. Follow the [deletion](docs/SUPABASE_SETUP.md#pending-task-deletion-migration) and [cancellation](docs/SUPABASE_SETUP.md#handover-cancellation-migration) checklists, including restart restoration and write failures.
 5. Follow the [Realtime two-account checklist](docs/SUPABASE_SETUP.md#realtime-migration-and-setup). Verify live updates, reconnect/background recovery, membership removal, circle switching, logout, session restoration, token refresh, and uncertain-write messaging across accounts/devices. Run actual concurrent invite redemption, task completion/deletion, and handover cancellation/acknowledgment requests; local tests cover ordered outcomes only.
-6. Follow the [caregiver removal checklist](docs/SUPABASE_SETUP.md#caregiver-removal-migration). Verify owner-only confirmation, immediate server revocation, Realtime clearing, pending reassignment, unavailable recipients, preserved identities/history and access to other circles. Run removal against waiting care writes on separate connections in both orders; hosted delivery and actual concurrency are still unverified.
+6. Complete the [caregiver removal checklist](docs/SUPABASE_SETUP.md#caregiver-removal-migration) beyond the reported working removal flow. Verify owner-only restrictions, immediate server revocation, two-session Realtime clearing, pending reassignment, unavailable recipients, preserved identities/history and access to other circles. Run removal against waiting care writes on separate connections in both orders; the complete isolation, delivery and concurrency checks remain unverified.
+7. Complete the [mobile offline checklist](docs/OFFLINE_ACCESS.md#verification-and-remaining-device-checks). Android emulator reopening and automatic sync after reconnect are user-reported working; **physical-device, iOS, manual cache-expiry and offline-revocation checks remain unverified**. Also verify logout, account isolation, secure storage errors, and backup/transfer. Offline revocation cannot be immediate; an already verified device can retain read-only access until its 24-hour allowance expires. No new backend migration is required for offline access.
 
 ## Configuration and images
 

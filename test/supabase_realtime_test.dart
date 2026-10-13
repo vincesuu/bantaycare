@@ -105,7 +105,7 @@ void main() {
           onUpdate: (_) {},
           onConnection: (_) {},
         ),
-        throwsStateError,
+        throwsA(isA<CloudAccessFailure>()),
       );
       final newUpdates = <CircleUpdate>[];
       final newWatch = SupabaseCareRepository(

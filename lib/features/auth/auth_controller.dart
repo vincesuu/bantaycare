@@ -3,10 +3,21 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'auth_repository.dart';
+import '../../shared/data/offline_care_cache.dart';
+import '../../shared/data/connection_failure.dart';
+
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 class AuthController extends ChangeNotifier {
-  AuthController(this.repository);
+  AuthController(
+    this.repository, {
+    this.cache = const NoOfflineCareCache(),
+    DateTime Function()? clock,
+  }) : clock = clock ?? DateTime.now;
   final AuthRepository repository;
+  final OfflineCareCache cache;
+  final DateTime Function() clock;
+  String? cacheWarning;
   StreamSubscription<AuthNotice>? _subscription;
   AuthIdentity? identity;
   bool restoring = true;
@@ -20,11 +31,31 @@ class AuthController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  Future<void> _useIdentity(AuthIdentity? next) async {
+    identity = next;
+    final generation = _generation;
+    try {
+      final ready = cache.bindUser(next?.id);
+      _notify();
+      await ready;
+      if (generation == _generation && identity?.id == next?.id) {
+        cacheWarning = null;
+      }
+    } catch (_) {
+      if (generation == _generation && identity?.id == next?.id) {
+        cacheWarning = 'Offline storage could not be prepared or cleared. Cached access is disabled; reconnect and retry.';
+      }
+    }
+    _notify();
+  }
+
   Future<void> start() async {
     _subscription ??= repository.changes.listen(
       (notice) {
-        _generation++;
-        identity = notice.identity;
+        // The SDK's persisted-session announcement does not supersede the
+        // online validation in progress. Its 401 must still clear cached care.
+        if (!notice.initial || !restoring) _generation++;
+        unawaited(_useIdentity(notice.identity));
         recovery = notice.identity != null && (notice.recovery || recovery);
         if (notice.identity == null) recovery = false;
         error = null;
@@ -32,6 +63,12 @@ class AuthController extends ChangeNotifier {
       },
       onError: (Object issue) {
         error = authError(issue);
+        if (issue is AuthException &&
+            !isConnectionFailure(issue) &&
+            ['400', '401', '403'].contains(issue.statusCode)) {
+          _generation++;
+          unawaited(_useIdentity(null));
+        }
         _notify();
       },
     );
@@ -41,13 +78,38 @@ class AuthController extends ChangeNotifier {
     _notify();
     final generation = _generation;
     try {
-      final restored = await repository.restore();
-      if (generation == _generation && !_disposed) identity = restored;
+      final restored = await repository.restore().timeout(
+        const Duration(seconds: 15),
+      );
+      if (generation == _generation && !_disposed) await _useIdentity(restored);
     } catch (issue) {
-      if (!_disposed) {
+      if (!_disposed && generation == _generation) {
+        final local = repository.localIdentity;
+        var offlineAvailable = false;
+        if (isConnectionFailure(issue) && cache.supported && local != null) {
+          try {
+            await cache.bindUser(local.id);
+            offlineAvailable = (await cache.circles(local.id))
+                .any((c) => c.validAt(clock()));
+          } catch (_) {
+            cacheWarning = 'Offline storage is unreadable or unavailable. Reconnect to load care data.';
+          }
+        }
+        if (_disposed || generation != _generation) return;
+        if (offlineAvailable) {
+          await _useIdentity(local);
+          return;
+        }
         identity = null;
         restorationFailed = true;
-        error = authError(issue);
+        if (!isConnectionFailure(issue) &&
+            issue is AuthException &&
+            ['400', '401', '403'].contains(issue.statusCode)) {
+          await _useIdentity(null);
+        }
+        error = isConnectionFailure(issue)
+            ? 'Internet is required to sign in or restore access. No verified offline care data is available within the 24-hour limit.'
+            : authError(issue);
       }
     } finally {
       restoring = false;
@@ -77,7 +139,7 @@ class AuthController extends ChangeNotifier {
     final result = await repository.login(email.trim(), password);
     if (!_disposed &&
         (generation == _generation || identity?.id == result.id)) {
-      identity = result;
+      await _useIdentity(result);
     }
   });
   Future<bool> signup(
@@ -95,7 +157,7 @@ class AuthController extends ChangeNotifier {
     );
     if (!_disposed &&
         (generation == _generation || identity?.id == result?.id)) {
-      identity = result;
+      await _useIdentity(result);
     }
   });
   Future<bool> updatePassword(String password) => perform(() async {
@@ -103,6 +165,8 @@ class AuthController extends ChangeNotifier {
     recovery = false;
   });
   Future<bool> logout() => perform(() async {
+    // Purge cached access even if contacting Auth sign-out subsequently fails.
+    await _useIdentity(null);
     await repository.logout();
     identity = null;
     recovery = false;

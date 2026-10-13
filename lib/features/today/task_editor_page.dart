@@ -98,7 +98,11 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
   }
 
   Future<void> _save() async {
-    if (_isSaving || _formKey.currentState == null) return;
+    if (widget.session.isReadOnly ||
+        _isSaving ||
+        _formKey.currentState == null) {
+      return;
+    }
     final invalidFields = _formKey.currentState!.validateGranularly();
     if (invalidFields.isNotEmpty) {
       await Scrollable.ensureVisible(
@@ -182,7 +186,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextFormField(
-                    enabled: !_isSaving,
+                    enabled: !_isSaving && !widget.session.isReadOnly,
                     key: const ValueKey('task-title'),
                     controller: _titleController,
                     maxLength: 200,
@@ -195,7 +199,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
-                    enabled: !_isSaving,
+                    enabled: !_isSaving && !widget.session.isReadOnly,
                     key: const ValueKey('task-instructions'),
                     maxLength: 5000,
                     controller: _instructionsController,
@@ -209,7 +213,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
-                    enabled: !_isSaving,
+                    enabled: !_isSaving && !widget.session.isReadOnly,
                     key: const ValueKey('task-date'),
                     controller: _dateController,
                     readOnly: true,
@@ -218,7 +222,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                       hintText: 'Choose a date',
                       suffixIcon: IconButton(
                         tooltip: 'Choose scheduled date',
-                        onPressed: _pickDate,
+                        onPressed: widget.session.isReadOnly ? null : _pickDate,
                         icon: const Icon(Icons.calendar_today_outlined),
                       ),
                     ),
@@ -229,7 +233,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
-                    enabled: !_isSaving,
+                    enabled: !_isSaving && !widget.session.isReadOnly,
                     key: const ValueKey('task-time'),
                     controller: _timeController,
                     readOnly: true,
@@ -238,7 +242,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                       hintText: 'Choose a time',
                       suffixIcon: IconButton(
                         tooltip: 'Choose scheduled time',
-                        onPressed: _pickTime,
+                        onPressed: widget.session.isReadOnly ? null : _pickTime,
                         icon: const Icon(Icons.access_time),
                       ),
                     ),
@@ -269,7 +273,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                             child: Text(caregiver.name),
                           ),
                       ],
-                      onChanged: _isSaving
+                      onChanged: widget.session.isReadOnly || _isSaving
                           ? null
                           : (id) => setState(() => _selectedCaregiverId = id),
                       validator: (value) =>
@@ -288,7 +292,9 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                     children: [
                       FilledButton(
                         key: const ValueKey('save-task'),
-                        onPressed: _isSaving ? null : _save,
+                        onPressed: widget.session.isReadOnly || _isSaving
+                            ? null
+                            : _save,
                         child: const Text('Save task'),
                       ),
                       TextButton(

@@ -401,7 +401,10 @@ void main() {
       await session.cancelHandover('handover', reason: 'Replaced'),
       isFalse,
     );
-    expect(session.handover.isAwaiting, isTrue);
+    expect(
+      session.isLoaded,
+      isFalse,
+    ); // Online-only session has no mobile cache.
     expect(repository.data.handovers.single.isCanceled, isTrue);
     expect(session.saveError, isNotNull);
     expect(await session.cancelHandover('handover', reason: 'Retry'), isFalse);
