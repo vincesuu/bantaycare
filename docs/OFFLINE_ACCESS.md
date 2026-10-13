@@ -4,7 +4,9 @@ Android and iOS can display the last successfully fetched care-circle data for
 **less than 24 hours after online membership verification**. The existing
 Supabase session must still identify the user. Initial login, joining/creating a
 circle, invitations, and every care write require internet. There is no write
-queue or automatic replay. Web and desktop remain online-only.
+queue or automatic replay. Caregiver members can also edit a private local
+[handover draft](HANDOVER_DRAFTS.md) during valid access; this never changes shared
+care records. Web and desktop remain online-only.
 
 ## Storage and authorization
 
@@ -29,6 +31,10 @@ does not extend the verification time of cached care contents.
 - Entries are keyed and validated by authenticated user ID and circle ID. A
   Supabase project change or account change destroys the previous cache key/data.
   Switching circles retains that user's other verified circles.
+- Local handover drafts share this encrypted store and protected key, with one
+  note/optional recipient per user/circle. Their saves never renew membership
+  verification. Expiry and logout/account-change/revocation rules also apply to
+  drafts. No care writes are queued in this store.
 - The old `bantaycare_demo` box is never opened, imported, reused, or uploaded by
   the authenticated cache.
 
@@ -52,9 +58,11 @@ not silently replaced with fictional or legacy data.
 
 The UI shows **Offline — read-only**, the last successful sync time, and an
 explanation that updates from others are unavailable. Viewing dates, task details,
-handover history/snapshots, and circle members remains available. Creating,
-editing, completing, deleting, acknowledging, canceling, removing caregivers, and
-issuing invitations are disabled while using cached care data.
+handover history/snapshots, and circle members remains available. Creating or
+editing shared records, completing/deleting tasks, sending/acknowledging/canceling
+handovers, removing caregivers, and issuing invitations are disabled while using
+cached care data. Local handover drafts are the only editable offline content;
+they are clearly labeled **Draft — not sent** and never sent on reconnect.
 
 An uncertain cloud write never reports success or queues a retry. On mobile,
 its last verified cache may be shown with the unconfirmed-write warning. Without
@@ -107,7 +115,7 @@ No new SQL migration, RLS grant, publication change, remote setup command, or
 credential is needed for this cache. Existing migrations, including 006 for
 caregiver removal/historical identities, must already be installed to exercise
 their features. **The user reports migration 006 was applied successfully
-(2026-10-13).** This backup does not apply migrations or independently inspect the
+(2026-10-13).** This client change does not apply migrations or independently inspect the
 hosted database.
 
 ## Verification and remaining device checks
@@ -120,7 +128,7 @@ flutter analyze
 flutter test
 ```
 
-Focused tests in `offline_access_test.dart`, `encrypted_care_cache_test.dart`, and
+Focused tests in `offline_access_test.dart`, `handover_draft_test.dart`, `encrypted_care_cache_test.dart`, and
 `cloud_failure_policy_test.dart` cover offline restart/restoration, exact expiry
 and open-view/picker expiry, account/circle/project isolation, disabled writes,
 uncertain writes without replay, logout, revoked access, reconnect verification,
@@ -134,15 +142,17 @@ do not prove Android Keystore/iOS Keychain behavior or hosted account flows.
 On **2026-10-13**, the user reported successful migration 006 deployment, working
 caregiver removal, offline records remaining after reopening the app, and
 automatic sync resuming after reconnecting on the Android emulator. These results
-were not independently repeated during this backup and do not establish every
-hosted authorization, native storage, or reconnect scenario.
+also include offline handover draft editing, draft restoration after reopening,
+and successful manual sending after reconnecting. They were not independently
+repeated during this work and do not establish every hosted authorization, native
+storage, reconnect, or draft send/failure scenario.
 
 ### Remaining unverified checks
 
 **Physical-device, iOS, manual cache-expiry, and offline-revocation checks remain
 unverified.** The following full device/hosted checklist is still outstanding;
-the reported emulator results cover only basic removal, offline reopening, and
-automatic reconnect sync:
+the reported emulator results cover basic removal, offline reopening, automatic
+reconnect sync, and draft editing/restoration/manual sending after reconnect:
 
 1. On signed Android and iOS builds, sign in online, open two circles, sync, then
    enable airplane mode and force-stop/relaunch. Verify the identity, cached

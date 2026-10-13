@@ -6,6 +6,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'offline_care_cache.dart';
+import '../models/handover_draft.dart';
 
 abstract class CacheKeyStore {
   Future<String?> read();
@@ -83,6 +84,7 @@ class EncryptedCareCache implements OfflineCareCache {
     _bindSucceeded = false;
     final epoch = ++_epoch;
     _circleEpochs.clear();
+    _draftEpochs.clear();
     final work = _serial(() async {
       if (userId == null) {
         try {
@@ -165,6 +167,9 @@ class EncryptedCareCache implements OfflineCareCache {
   bool _active(String userId, int epoch) =>
       _ready && _userId == userId && epoch == _epoch;
   String _key(String userId, String circleId) => jsonEncode([userId, circleId]);
+  String _draftKey(String userId, String circleId) =>
+      'draft:${_key(userId, circleId)}';
+  final Map<String, int> _draftEpochs = {};
 
   @override
   Future<void> save(CachedCircle circle) {
@@ -205,6 +210,7 @@ class EncryptedCareCache implements OfflineCareCache {
       if (!_active(userId, epoch)) return [];
       final result = <CachedCircle>[];
       for (final key in _box!.keys) {
+        if ((key as String).startsWith('draft:')) continue;
         final circle = CachedCircle.fromJson(
           jsonDecode(_box!.get(key)!) as Map<String, dynamic>,
         );
@@ -245,6 +251,7 @@ class EncryptedCareCache implements OfflineCareCache {
         rethrow;
       }
       await _box!.delete(key);
+      await _box!.delete(_draftKey(userId, circleId));
       await _box!.flush();
     });
   }
@@ -253,6 +260,86 @@ class EncryptedCareCache implements OfflineCareCache {
   Future<void> clearUser(String userId) {
     if (_userId != userId) return Future.value();
     return bindUser(null);
+  }
+
+  bool _draftAccess(String userId, String circleId, DateTime now) {
+    if (!_ready ||
+        _userId != userId ||
+        (_circleEpochs[_key(userId, circleId)] ?? 0) > 0) {
+      return false;
+    }
+    final encoded = _box!.get(_key(userId, circleId));
+    if (encoded == null) return false;
+    final circle = CachedCircle.fromJson(
+      jsonDecode(encoded) as Map<String, dynamic>,
+    );
+    return circle.userId == userId &&
+        circle.circleId == circleId &&
+        circle.validAt(now) &&
+        circle.data.members.any((m) => m.id == userId && m.role == 'caregiver');
+  }
+
+  @override
+  Future<HandoverDraft?> readDraft(
+    String userId,
+    String circleId, {
+    required DateTime now,
+  }) {
+    final epoch = _epoch;
+    return _serial(() async {
+      if (!_active(userId, epoch) || !_draftAccess(userId, circleId, now)) {
+        return null;
+      }
+      final encoded = _box!.get(_draftKey(userId, circleId));
+      if (encoded == null) return null;
+      final draft = HandoverDraft.fromJson(
+        jsonDecode(encoded) as Map<String, dynamic>,
+      );
+      if (draft.userId != userId || draft.circleId != circleId) {
+        throw const FormatException('Draft scope mismatch.');
+      }
+      return draft;
+    });
+  }
+
+  @override
+  Future<void> saveDraft(HandoverDraft draft, {required DateTime now}) {
+    final epoch = _epoch;
+    final key = _key(draft.userId, draft.circleId);
+    final circleRevision = _circleEpochs[key] ?? 0;
+    final draftRevision = _draftEpochs[key] ?? 0;
+    return _serial(() async {
+      if (!_active(draft.userId, epoch) ||
+          circleRevision != (_circleEpochs[key] ?? 0) ||
+          draftRevision != (_draftEpochs[key] ?? 0) ||
+          !_draftAccess(draft.userId, draft.circleId, now)) {
+        throw StateError(
+          'Draft access expired or changed. Reconnect to verify membership.',
+        );
+      }
+      if (draft.note.length > 10000) {
+        throw const FormatException('Draft note is too long.');
+      }
+      await _box!.put(
+        _draftKey(draft.userId, draft.circleId),
+        jsonEncode(draft.toJson()),
+      );
+      await _box!.flush();
+    });
+  }
+
+  @override
+  Future<void> deleteDraft(String userId, String circleId) {
+    final epoch = _epoch;
+    final key = _key(userId, circleId);
+    _draftEpochs[key] = (_draftEpochs[key] ?? 0) + 1;
+    return _serial(() async {
+      if (!_active(userId, epoch)) {
+        throw StateError('Draft storage is unavailable.');
+      }
+      await _box!.delete(_draftKey(userId, circleId));
+      await _box!.flush();
+    });
   }
 
   Future<void> close() => _serial(() async {

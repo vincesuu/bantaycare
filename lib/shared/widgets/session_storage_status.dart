@@ -19,6 +19,7 @@ class SessionStorageStatus extends StatelessWidget {
             session.resetError ??
             session.saveError ??
             session.cacheError ??
+            session.draftError ??
             session.realtimeError;
         final busy =
             session.isLoading || session.isSaving || session.isResetting;

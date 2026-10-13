@@ -5,6 +5,7 @@ import 'package:bantaycare/shared/data/encrypted_care_cache.dart';
 import 'package:bantaycare/shared/data/offline_care_cache.dart';
 import 'package:bantaycare/shared/data/cloud_repository.dart';
 import 'package:bantaycare/shared/models/care_models.dart';
+import 'package:bantaycare/shared/models/handover_draft.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -280,5 +281,151 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     expect(platformCareCache(project: 'project').supported, isFalse);
+  });
+
+  HandoverDraft draft({String circle = 'circle'}) => HandoverDraft(
+    userId: 'caregiver',
+    circleId: circle,
+    note: 'Private unsent draft text',
+    recipientId: 'recipient',
+    updatedAt: entry().verifiedAt,
+    checkHistoryBeforeRetry: true,
+  );
+
+  test('draft uses existing encrypted key and restores without changing care entries', () async {
+    final cache = store();
+    final saved = entry();
+    await cache.bindUser('caregiver');
+    await cache.save(
+      saved,
+    ); // Compatible with care boxes created before drafts.
+    expect(
+      await cache.readDraft('caregiver', 'circle', now: saved.verifiedAt),
+      isNull,
+    );
+    await cache.saveDraft(draft(), now: saved.verifiedAt);
+    final key = keys.value;
+    await cache.close();
+    final files = await directory
+        .list()
+        .where((f) => f.path.endsWith('.hive'))
+        .toList();
+    expect(
+      latin1.decode(await File(files.single.path).readAsBytes()),
+      isNot(contains('Private unsent draft text')),
+    );
+    final restarted = store();
+    await restarted.bindUser('caregiver');
+    expect(keys.value, key);
+    expect(
+      (await restarted.readDraft(
+        'caregiver',
+        'circle',
+        now: saved.verifiedAt,
+      ))!.toJson(),
+      draft().toJson(),
+    );
+    expect(
+      (await restarted.read('caregiver', 'circle'))!.toJson(),
+      saved.toJson(),
+    );
+    expect((await restarted.circles('caregiver')).length, 1);
+  });
+
+  test(
+    'draft expiry follows membership verification; editing never renews it',
+    () async {
+      final cache = store();
+      final saved = entry();
+      await cache.bindUser('caregiver');
+      await cache.save(saved);
+      await cache.saveDraft(
+        draft(),
+        now: saved.verifiedAt.add(const Duration(hours: 23)),
+      );
+      final expired = saved.verifiedAt.add(const Duration(hours: 24));
+      expect(
+        await cache.readDraft('caregiver', 'circle', now: expired),
+        isNull,
+      );
+      await expectLater(
+        cache.saveDraft(draft(), now: expired),
+        throwsStateError,
+      );
+      expect(
+        (await cache.read('caregiver', 'circle'))!.verifiedAt,
+        saved.verifiedAt,
+      );
+      // Only another verified online care read can restore access to retained text.
+      await cache.save(
+        CachedCircle(
+          userId: 'caregiver',
+          circleId: 'circle',
+          verifiedAt: expired,
+          data: saved.data,
+        ),
+      );
+      expect(
+        await cache.readDraft('caregiver', 'circle', now: expired),
+        isNotNull,
+      );
+    },
+  );
+
+  test(
+    'draft circle isolation, revocation, account change and logout cleanup',
+    () async {
+      final cache = store();
+      final now = entry().verifiedAt;
+      await cache.bindUser('caregiver');
+      await cache.save(entry());
+      await cache.save(entry(circle: 'other'));
+      await cache.saveDraft(draft(), now: now);
+      await cache.saveDraft(draft(circle: 'other'), now: now);
+      expect(await cache.readDraft('recipient', 'circle', now: now), isNull);
+      await cache.removeCircle('caregiver', 'circle');
+      expect(await cache.readDraft('caregiver', 'circle', now: now), isNull);
+      expect(await cache.readDraft('caregiver', 'other', now: now), isNotNull);
+      await cache.close();
+      final restarted = store();
+      await restarted.bindUser('caregiver');
+      expect(
+        await restarted.readDraft('caregiver', 'circle', now: now),
+        isNull,
+      );
+      expect(
+        await restarted.readDraft('caregiver', 'other', now: now),
+        isNotNull,
+      );
+      await restarted.bindUser('recipient');
+      await restarted.bindUser('caregiver');
+      expect(await restarted.readDraft('caregiver', 'other', now: now), isNull);
+      await restarted.save(entry());
+      await restarted.saveDraft(draft(), now: now);
+      await restarted.clearUser('caregiver');
+      await restarted.bindUser('caregiver');
+      expect(
+        await restarted.readDraft('caregiver', 'circle', now: now),
+        isNull,
+      );
+    },
+  );
+
+  test('discard and revocation reject queued stale draft saves', () async {
+    final cache = store();
+    final now = entry().verifiedAt;
+    await cache.bindUser('caregiver');
+    await cache.save(entry());
+    final saving = cache.saveDraft(draft(), now: now);
+    final savedOutcome = expectLater(saving, throwsStateError);
+    final deleting = cache.deleteDraft('caregiver', 'circle');
+    await savedOutcome;
+    await deleting;
+    expect(await cache.readDraft('caregiver', 'circle', now: now), isNull);
+    final savingAgain = cache.saveDraft(draft(), now: now);
+    final nextOutcome = expectLater(savingAgain, throwsStateError);
+    await cache.removeCircle('caregiver', 'circle');
+    await nextOutcome;
+    expect(await cache.readDraft('caregiver', 'circle', now: now), isNull);
   });
 }

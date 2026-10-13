@@ -48,7 +48,13 @@ class _HandoverPageState extends State<HandoverPage> {
     final savedId = await Navigator.of(context).push<String>(
       MaterialPageRoute(builder: (_) => HandoverEditorPage(session: session)),
     );
-    if (!context.mounted || savedId == null || !session.isLoaded) return;
+    if (!context.mounted || !session.isLoaded) return;
+    if (savedId == null) {
+      if (session.handoverDraft?.checkHistoryBeforeRetry == true) {
+        _showHistory();
+      }
+      return;
+    }
     final record = session.handovers.where((h) => h.id == savedId).firstOrNull;
     if (record == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -115,15 +121,41 @@ class _HandoverPageState extends State<HandoverPage> {
           subtitle: 'Shared care for ${session.patient.name}',
           action: FilledButton.icon(
             key: const ValueKey('create-handover'),
+            // Local composition does not need a pending cloud refresh to finish.
+            // The draft permission still enforces caregiver membership/expiry;
+            // review and sending keep their separate online checks.
             onPressed:
-                !session.canSendHandover ||
-                    (session.isSaving || session.isLoading)
+                !session.canComposeHandover ||
+                    session.isSaving ||
+                    (session.isLoading && !session.canEditHandoverDraft)
                 ? null
                 : () => _create(context),
             icon: const Icon(Icons.note_add_outlined),
-            label: const Text('Create handover'),
+            label: Text(
+              session.handoverDraft == null
+                  ? session.supportsHandoverDrafts
+                        ? 'Write draft'
+                        : 'Create handover'
+                  : 'Continue draft',
+            ),
           ),
         ),
+        if (session.supportsHandoverDrafts &&
+            session.handoverDraft != null) ...[
+          const SizedBox(height: CareTokens.medium),
+          const CareHeading('Draft — not sent', icon: Icons.edit_note),
+          Text(
+            session.draftError != null
+                ? 'Draft storage needs attention. Open Continue draft to retry.'
+                : session.hasUnsavedDraft || session.isDraftSaving
+                ? 'Saving draft on this device…'
+                : 'Saved on this device. Open Continue draft to edit or review before sending.',
+          ),
+          if (session.handoverDraft!.checkHistoryBeforeRetry)
+            const Text(
+              'A previous send may have succeeded. Check history before retrying to avoid sending twice.',
+            ),
+        ],
         if (!session.canSendHandover && !session.isReadOnly)
           const Text(
             'A caregiver account and another caregiver in this circle are needed to send a handover.',

@@ -58,6 +58,10 @@ class _CareShellState extends State<CareShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      unawaited(_session.flushHandoverDraft());
+    }
     if (state == AppLifecycleState.resumed &&
         !_session.isDemo &&
         !_session.isSaving) {
@@ -212,6 +216,7 @@ class _CareShellState extends State<CareShell> with WidgetsBindingObserver {
                 if (_session.isLoading ||
                     _session.isOffline ||
                     _session.cacheError != null ||
+                    _session.draftError != null ||
                     _session.isSaving ||
                     _session.isResetting ||
                     _session.saveError != null ||

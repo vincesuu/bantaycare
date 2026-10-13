@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/care_models.dart';
+import '../models/handover_draft.dart';
+import '../models/handover_review.dart';
 
 /// UI contract shared by the isolated legacy demo and authenticated cloud state.
 abstract class CareState extends ChangeNotifier {
@@ -40,6 +42,34 @@ abstract class CareState extends ChangeNotifier {
   bool canAcknowledge(String id);
   bool get canCompleteTasks => isDemo || activeCaregiver.role == 'caregiver';
   bool get canSendHandover => canCompleteTasks && caregivers.length > 1;
+  bool get canComposeHandover => isLoaded && canCompleteTasks && !isReadOnly;
+  bool get supportsHandoverDrafts => false;
+  bool get canEditHandoverDraft => false;
+  bool get handoverDraftLoaded => true;
+  bool get isDraftSaving => false;
+  bool get hasUnsavedDraft => false;
+  HandoverDraft? get handoverDraft => null;
+  String? get draftError => null;
+  Future<void> loadHandoverDraft() async {}
+  void updateHandoverDraft(String note, String? recipientId) {}
+  Future<bool> flushHandoverDraft() async => true;
+  Future<bool> discardHandoverDraft() async => false;
+  Future<HandoverReview?> reviewHandover({
+    required String note,
+    required String recipientId,
+  }) async {
+    if (!canSendHandover || isReadOnly) return null;
+    return HandoverReview(
+      userId: activeCaregiver.id,
+      circleId: '',
+      note: note,
+      recipientId: recipientId,
+      tasks: pendingTasks,
+    );
+  }
+
+  Future<String?> sendReviewedHandover(HandoverReview review) =>
+      sendHandover(note: review.note, receivingCaregiverId: review.recipientId);
   int get completedTaskCount => tasks.length - pendingTasks.length;
   Handover get handover => handovers.first;
   Future<void> load();

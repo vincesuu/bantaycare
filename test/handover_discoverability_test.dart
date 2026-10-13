@@ -17,6 +17,14 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
+  if (finder == _submit) {
+    final send = find.byKey(const ValueKey('send-reviewed-handover'));
+    if (send.evaluate().isNotEmpty) {
+      await tester.ensureVisible(send);
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+    }
+  }
 }
 
 Future<CloudCareSession> _start(
@@ -206,6 +214,7 @@ void main() {
       await tester.tap(_submit);
       await tester.tap(_submit, warnIfMissed: false);
       await tester.pumpAndSettle();
+      await _tap(tester, find.byKey(const ValueKey('send-reviewed-handover')));
       expect(repository.handoverCalls, 1);
       expect(find.text('Handover sent to Test Recipient.'), findsOneWidget);
       expect(
@@ -256,6 +265,8 @@ void main() {
       expect(session.handovers, hasLength(1));
       expect(repository.handoverCalls, 1);
       await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_submit);
       await tester.pumpAndSettle();
       expect(_submit.hitTestable(), findsOneWidget);
       await _tap(tester, _submit);

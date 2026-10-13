@@ -1,4 +1,5 @@
 import '../models/care_models.dart';
+import '../models/handover_draft.dart';
 import 'cloud_repository.dart';
 
 class CachedCircle {
@@ -131,7 +132,8 @@ class CachedCircle {
   );
 }
 
-/// Stores only successful membership-checked reads, never writes or demo data.
+/// Stores membership-checked care reads and private local handover drafts.
+/// Shared care writes and legacy demo data never enter this store.
 /// Implementations invalidate pending operations synchronously on scope changes.
 abstract class OfflineCareCache {
   bool get supported;
@@ -141,6 +143,13 @@ abstract class OfflineCareCache {
   Future<List<CachedCircle>> circles(String userId);
   Future<void> removeCircle(String userId, String circleId);
   Future<void> clearUser(String userId);
+  Future<HandoverDraft?> readDraft(
+    String userId,
+    String circleId, {
+    required DateTime now,
+  });
+  Future<void> saveDraft(HandoverDraft draft, {required DateTime now});
+  Future<void> deleteDraft(String userId, String circleId);
 }
 
 class NoOfflineCareCache implements OfflineCareCache {
@@ -159,4 +168,15 @@ class NoOfflineCareCache implements OfflineCareCache {
   Future<void> removeCircle(String userId, String circleId) async {}
   @override
   Future<void> clearUser(String userId) async {}
+  @override
+  Future<HandoverDraft?> readDraft(
+    String userId,
+    String circleId, {
+    required DateTime now,
+  }) async => null;
+  @override
+  Future<void> saveDraft(HandoverDraft draft, {required DateTime now}) async =>
+      throw UnsupportedError('Local drafts require mobile encrypted storage.');
+  @override
+  Future<void> deleteDraft(String userId, String circleId) async {}
 }

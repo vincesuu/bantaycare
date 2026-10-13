@@ -4,7 +4,10 @@ import '../data/cloud_repository.dart';
 import '../data/connection_failure.dart';
 import '../data/offline_care_cache.dart';
 import '../models/care_models.dart';
+import '../models/handover_draft.dart';
+import '../models/handover_review.dart';
 import 'care_state.dart';
+import 'handover_draft_state.dart';
 
 /// User/circle scoped live data with optional verified, read-only mobile cache.
 class CloudCareSession extends CareState {
@@ -14,7 +17,16 @@ class CloudCareSession extends CareState {
     required this.circleId,
     this.cache = const NoOfflineCareCache(),
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  }) : _clock = clock ?? DateTime.now {
+    _drafts = HandoverDraftState(
+      cache: cache,
+      userId: userId,
+      circleId: circleId,
+      clock: _clock,
+      canEdit: () => canEditHandoverDraft,
+    )..addListener(_notify);
+  }
+  late final HandoverDraftState _drafts;
   final CloudRepository repository;
   final String userId;
   final String circleId;
@@ -132,6 +144,108 @@ class CloudCareSession extends CareState {
       isLoaded && !isReadOnly && activeCaregiver.role == 'caregiver';
 
   @override
+  bool get supportsHandoverDrafts => cache.supported;
+  @override
+  bool get canEditHandoverDraft =>
+      supportsHandoverDrafts &&
+      !_disposed &&
+      isLoaded &&
+      activeCaregiver.role == 'caregiver' &&
+      _lastSyncedAt != null &&
+      _clock().toUtc().difference(_lastSyncedAt!.toUtc()) >= Duration.zero &&
+      _clock().toUtc().difference(_lastSyncedAt!.toUtc()) <
+          CachedCircle.lifetime;
+  @override
+  bool get canComposeHandover =>
+      isLoaded &&
+      !_disposed &&
+      activeCaregiver.role == 'caregiver' &&
+      (supportsHandoverDrafts ? canEditHandoverDraft : !isReadOnly);
+  @override
+  bool get handoverDraftLoaded => !supportsHandoverDrafts || _drafts.loaded;
+  @override
+  bool get isDraftSaving => _drafts.saving;
+  @override
+  bool get hasUnsavedDraft => _drafts.hasUnsavedChanges;
+  @override
+  HandoverDraft? get handoverDraft =>
+      canEditHandoverDraft ? _drafts.draft : null;
+  @override
+  String? get draftError => _drafts.error;
+  @override
+  Future<void> loadHandoverDraft() => _drafts.load();
+  @override
+  void updateHandoverDraft(String note, String? recipientId) =>
+      _drafts.update(note, recipientId);
+  @override
+  Future<bool> flushHandoverDraft() =>
+      supportsHandoverDrafts ? _drafts.flush() : Future.value(true);
+  @override
+  Future<bool> discardHandoverDraft() => _drafts.discard();
+
+  @override
+  Future<HandoverReview?> reviewHandover({
+    required String note,
+    required String recipientId,
+  }) async {
+    if (_disposed || _saving || _loading || _needsRefresh) return null;
+    final generation = _generation;
+    await load();
+    if (!_current(generation) || !isLoaded || isReadOnly || _loading) {
+      return null;
+    }
+    if (!canSendHandover ||
+        note.trim().isEmpty ||
+        note.length > 10000 ||
+        recipientId == userId ||
+        !caregivers.any((c) => c.id == recipientId)) {
+      _saveError = 'Choose a different current caregiver and enter a note before reviewing.';
+      _notify();
+      return null;
+    }
+    return HandoverReview(
+      userId: userId,
+      circleId: circleId,
+      note: note,
+      recipientId: recipientId,
+      tasks: pendingTasks,
+    );
+  }
+
+  @override
+  Future<String?> sendReviewedHandover(HandoverReview review) async {
+    if (review.userId != userId || review.circleId != circleId) return null;
+    final generation = _generation;
+    final fresh = await reviewHandover(
+      note: review.note,
+      recipientId: review.recipientId,
+    );
+    if (!_current(generation) || fresh == null) return null;
+    if (!review.matchesTasks(fresh.tasks)) {
+      _saveError = 'Pending tasks changed. Review the current tasks again before sending.';
+      _notify();
+      return null;
+    }
+    if (supportsHandoverDrafts) {
+      if (!_drafts.loaded) return null;
+      _drafts.update(
+        review.note,
+        review.recipientId,
+        checkHistoryBeforeRetry: true,
+      );
+      if (!await _drafts.flush() || !_current(generation)) return null;
+    }
+    final id = await sendHandover(
+      note: review.note,
+      receivingCaregiverId: review.recipientId,
+    );
+    if (id != null && _current(generation) && supportsHandoverDrafts) {
+      await _drafts.discard(sent: true);
+    }
+    return _current(generation) ? id : null;
+  }
+
+  @override
   bool canCancelHandover(String id) =>
       isLoaded &&
       !_disposed &&
@@ -200,6 +314,7 @@ class CloudCareSession extends CareState {
             // Invalidate reads/writes already in flight before clearing the view.
             _generation++;
             _data = null;
+            _drafts.invalidate();
             _offline = false;
             _expiryTimer?.cancel();
             _reconnectTimer?.cancel();
@@ -302,6 +417,7 @@ class CloudCareSession extends CareState {
     } catch (_) {
       if (_current(generation)) _cacheError = 'Care data is live, but encrypted offline storage could not be updated. Offline access may be unavailable.';
     }
+    if (_current(generation)) await _drafts.load();
   }
 
   Future<void> _handleReadFailure(Object error, int generation) async {
@@ -311,6 +427,7 @@ class CloudCareSession extends CareState {
     _expiryTimer?.cancel();
     _reconnectTimer?.cancel();
     if (error is CloudAccessFailure) {
+      _drafts.invalidate();
       _loadError = error.authentication
           ? 'Your session is no longer authorized. Sign out and sign in online again.'
           : 'You no longer have access to this care circle. Return to Your care circles.';
@@ -338,6 +455,7 @@ class CloudCareSession extends CareState {
             () {
               if (!_disposed && _offline) {
                 _data = null;
+                _drafts.invalidate();
                 _loadError = 'Offline access expired after 24 hours. Connect to the internet to verify membership and sync again.';
                 _reconnectTimer?.cancel();
                 _notify();
@@ -348,9 +466,11 @@ class CloudCareSession extends CareState {
             const Duration(seconds: 30),
             (_) => _requestRefresh(),
           );
+          await _drafts.load();
           return;
         }
         _loadError = 'Internet is required. No verified offline data is available for this account and circle within the 24-hour limit.';
+        _drafts.invalidate();
         return;
       } catch (_) {
         if (!_current(generation)) return;
@@ -360,6 +480,8 @@ class CloudCareSession extends CareState {
     _loadError = isConnectionFailure(error)
         ? 'Could not connect. Check your internet connection and retry.'
         : 'Could not load this care circle. Check your connection and membership, then retry.';
+    // A server/storage error hides the view without discarding unflushed local
+    // text. A later verified read can restore it; denial/expiry purges above.
   }
 
   Future<void> _refresh({required bool manual}) async {
@@ -486,9 +608,32 @@ class CloudCareSession extends CareState {
     required String receivingCaregiverId,
   }) async {
     if (!isLoaded || !canSendHandover) return null;
-    return _write(
-      () => repository.sendHandover(circleId, receivingCaregiverId, note),
-    );
+    final generation = _generation;
+    return _write(() async {
+      try {
+        return await repository.sendHandover(
+          circleId,
+          receivingCaregiverId,
+          note,
+        );
+      } on CloudAccessFailure catch (error) {
+        if (error.authentication) rethrow;
+        // The send RPC also uses 42501 for a recipient removed after review.
+        // Only a successful membership read distinguishes that command denial
+        // from revoked access; never fall back to cache to make this decision.
+        CircleData verified;
+        try {
+          verified = await _readVerified();
+        } on CloudAccessFailure {
+          // Preserve a confirmed Auth denial so every user cache is purged.
+          rethrow;
+        } catch (_) {
+          throw error;
+        }
+        await _acceptOnline(verified, generation);
+        throw CloudRuleFailure(error.message);
+      }
+    });
   }
 
   @override
@@ -510,6 +655,7 @@ class CloudCareSession extends CareState {
     _expiryTimer?.cancel();
     _reconnectTimer?.cancel();
     _stopWatching();
+    _drafts.dispose();
     _data = null;
     super.dispose();
   }

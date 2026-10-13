@@ -216,7 +216,11 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
     });
   }
 
-  void _chooseCircle() {
+  Future<void> _chooseCircle() async {
+    if (_session?.isLoaded == true && !await _session!.flushHandoverDraft()) {
+      return;
+    }
+    if (!mounted) return;
     // Drop the previous circle's entire in-memory view before returning to selection.
     _session?.dispose();
     setState(() {
