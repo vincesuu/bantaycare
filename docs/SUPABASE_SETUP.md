@@ -34,6 +34,17 @@ RLS, grant client table writes, or auto-admit accounts based on role/email domai
 
 ## Realtime migration and setup
 
+For recurring tasks, **20261015000700_recurring_tasks.sql** was applied successfully,
+as reported by the user on **2026-10-15**. Do not reapply it to that project.
+New environments need migrations in filename order through 007. The client uses `sync_care_circle`,
+which generates bounded occurrences before calling the read-only
+`read_care_circle`. See [recurring task deployment and optional Cron](RECURRING_TASKS.md#deployment-and-optional-unattended-generation).
+Independent completion, refresh without duplicates, and stopping while preserving
+completed records/removing future unfinished occurrences are user-reported working
+on the Android emulator. Cron, simultaneous hosted requests, physical-device and
+iOS checks remain unverified. This backup does not apply migrations or independently
+inspect the hosted database.
+
 For an existing project with migrations `00100` and `00200` already applied,
 apply **`20261011000300_realtime.sql`** using `supabase db push` as above, or run
 only that new file in the SQL editor. Rebuild/restart the app after updating it.
@@ -74,7 +85,7 @@ instead produces an INSERT/UPDATE revocation signal in the same transaction.
 
 The app subscribes to only the selected circle and its authenticated user. It
 coalesces events for 250 ms, serializes refreshes with writes, and rereads via
-`read_care_circle`; it never applies event payloads as care data. Successful joins,
+`sync_care_circle` (generation followed by `read_care_circle`); it never applies event payloads as care data. Successful joins,
 replication setup and reconnects request a fresh read. Scope changes/logout
 close the subscription, cancel pending refreshes, clear memory and invalidate
 late responses. Membership revocation clears memory immediately, including open

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/care_models.dart';
+import '../models/task_recurrence.dart';
 import 'cloud_repository.dart';
 import 'connection_failure.dart';
 
@@ -111,7 +112,7 @@ class SupabaseCareRepository implements CloudRepository {
 
   @override
   Future<CircleData> readCircle(String circleId) async {
-    final data = await _rpc('read_care_circle', {'p_circle_id': circleId});
+    final data = await _rpc('sync_care_circle', {'p_circle_id': circleId});
     return decodeCircle(data as Map<String, dynamic>);
   }
 
@@ -197,6 +198,8 @@ class SupabaseCareRepository implements CloudRepository {
       details: t['instructions'],
       scheduledAt: DateTime.parse(t['scheduled_at']).toLocal(),
       assignedCaregiverId: t['assigned_to'],
+      recurrenceId: t['recurrence_id'],
+      occurrenceDate: t['occurrence_date'],
       completion: snapshot || t['completed_at'] == null
           ? null
           : CareRecord(
@@ -224,6 +227,10 @@ class SupabaseCareRepository implements CloudRepository {
           )
           .toList(),
       tasks: (data['tasks'] as List).map((t) => task(t)).toList(),
+      recurrences: [
+        for (final row in data['recurrences'] as List? ?? [])
+          TaskRecurrence.fromJson(Map<String, dynamic>.from(row)),
+      ],
       handovers: (data['handovers'] as List)
           .map(
             (h) => Handover(
@@ -318,6 +325,30 @@ class SupabaseCareRepository implements CloudRepository {
     await _rpc('remove_circle_caregiver', {
       'p_circle_id': circleId,
       'p_caregiver_id': caregiverId,
+    });
+  }
+
+  @override
+  Future<String> createRecurringTask(
+    String circleId,
+    RecurringTaskInput input,
+  ) async => await _rpc('create_recurring_care_task', {
+    'p_circle_id': circleId,
+    'p_title': input.title.trim(),
+    'p_instructions': input.details.trim(),
+    'p_repeat_kind': input.repeatKind,
+    'p_weekdays': input.weekdays,
+    'p_start_date': input.startDate,
+    'p_local_time': input.localTime,
+    'p_time_zone': input.timeZone,
+    'p_end_date': input.endDate,
+    'p_assigned_to': input.assignedCaregiverId,
+  }) as String;
+  @override
+  Future<void> stopRecurringTask(String circleId, String recurrenceId) async {
+    await _rpc('stop_recurring_care_task', {
+      'p_circle_id': circleId,
+      'p_recurrence_id': recurrenceId,
     });
   }
 }

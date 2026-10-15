@@ -80,6 +80,12 @@ class TaskCard extends StatelessWidget {
                                   ? CareTone.error
                                   : CareTone.info,
                             ),
+                            if (task.isRecurring)
+                              const CareStatusChip(
+                                label: 'Recurring',
+                                tone: CareTone.neutral,
+                                icon: Icons.repeat,
+                              ),
                           ],
                         ),
                         const SizedBox(height: 2),

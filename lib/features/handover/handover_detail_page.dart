@@ -201,6 +201,8 @@ class _TaskDetails extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(task.title, style: Theme.of(context).textTheme.titleMedium),
+        if (task.isRecurring)
+          Text('Recurring occurrence · ${task.occurrenceDate}'),
         const SizedBox(height: CareTokens.small),
         Align(
           alignment: Alignment.centerLeft,

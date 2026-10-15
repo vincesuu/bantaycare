@@ -156,8 +156,10 @@ class PlatformReminderRepository implements ReminderRepository {
           'care_tasks_v1',
           'Care task reminders',
           channelDescription: 'Reminders for your assigned care tasks',
-          importance: Importance.defaultImportance,
-          priority: Priority.defaultPriority,
+          // Existing Android channels retain their installed importance. Keep
+          // this ID and let users enable banners in settings; never reset it.
+          importance: Importance.high,
+          priority: Priority.high,
           visibility: NotificationVisibility.private,
           icon: 'ic_care_reminder',
           onlyAlertOnce: true,

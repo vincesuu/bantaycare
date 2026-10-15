@@ -1,4 +1,5 @@
 import '../models/care_models.dart';
+import '../models/task_recurrence.dart';
 import '../models/handover_draft.dart';
 import 'cloud_repository.dart';
 
@@ -35,6 +36,7 @@ class CachedCircle {
     'members': data.members.map(_identity).toList(),
     'identities': data.identities.map(_identity).toList(),
     'tasks': data.tasks.map(_task).toList(),
+    'recurrences': data.recurrences.map((r) => r.toJson()).toList(),
     'handovers': [
       for (final h in data.handovers)
         {
@@ -74,6 +76,10 @@ class CachedCircle {
         members: identities('members'),
         identities: identities('identities'),
         tasks: [for (final t in json['tasks']) _decodeTask(t)],
+        recurrences: [
+          for (final r in json['recurrences'] as List? ?? [])
+            TaskRecurrence.fromJson(Map<String, dynamic>.from(r)),
+        ],
         handovers: [
           for (final h in json['handovers'])
             Handover(
@@ -115,6 +121,8 @@ class CachedCircle {
     'scheduledAt': t.scheduledAt.toUtc().toIso8601String(),
     'assignedTo': t.assignedCaregiverId,
     'completion': _record(t.completion),
+    'recurrenceId': t.recurrenceId,
+    'occurrenceDate': t.occurrenceDate,
   };
   static CareRecord? _decodeRecord(dynamic r) => r == null
       ? null
@@ -129,6 +137,8 @@ class CachedCircle {
     scheduledAt: DateTime.parse(t['scheduledAt']).toLocal(),
     assignedCaregiverId: t['assignedTo'],
     completion: _decodeRecord(t['completion']),
+    recurrenceId: t['recurrenceId'],
+    occurrenceDate: t['occurrenceDate'],
   );
 }
 

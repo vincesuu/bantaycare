@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/care_models.dart';
+import '../models/task_recurrence.dart';
 import '../models/handover_draft.dart';
 import '../models/handover_review.dart';
 
@@ -21,6 +22,11 @@ abstract class CareState extends ChangeNotifier {
   Patient get patient;
   List<Caregiver> get caregivers;
   List<CareTask> get tasks;
+  bool get supportsRecurrence => false;
+  List<TaskRecurrence> get recurrences => const [];
+  Future<String?> createRecurringTask(RecurringTaskInput input) async => null;
+  bool canStopRecurringTask(String id) => false;
+  Future<bool> stopRecurringTask(String id) async => false;
   List<CareTask> get pendingTasks;
   List<Handover> get handovers;
   Caregiver get activeCaregiver;

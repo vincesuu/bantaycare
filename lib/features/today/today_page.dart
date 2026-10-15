@@ -9,6 +9,7 @@ import '../../shared/widgets/care_page.dart';
 import '../../shared/widgets/care_photo.dart';
 import 'task_detail_page.dart';
 import 'task_editor_page.dart';
+import 'recurring_tasks_page.dart';
 import 'widgets/task_card.dart';
 import 'widgets/week_strip.dart';
 
@@ -58,7 +59,18 @@ class _TodayPageState extends State<TodayPage> {
     );
     if (!mounted || savedId == null || !session.isLoaded) return;
     final saved = session.tasks.where((task) => task.id == savedId).firstOrNull;
-    if (saved == null) return;
+    if (saved == null) {
+      if (session.recurrences.any((r) => r.id == savedId)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Repeating schedule added. Open Repeating tasks to view it.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
     _selectDate(saved.scheduledAt);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -302,6 +314,20 @@ class _TodayPageState extends State<TodayPage> {
           ),
         ),
         const SizedBox(height: 12),
+        if (session.supportsRecurrence)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('view-recurring-tasks'),
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => RecurringTasksPage(session: session),
+                ),
+              ),
+              icon: const Icon(Icons.repeat),
+              label: const Text('Repeating tasks'),
+            ),
+          ),
         Text(
           '${session.completedTaskCount} of ${session.tasks.length} tasks complete',
           style: Theme.of(context).textTheme.bodySmall
@@ -352,7 +378,7 @@ class _TodayPageState extends State<TodayPage> {
                     ),
                     title: Text(overdue[index].title),
                     subtitle: Text(
-                      '${timestampLabel(overdue[index].scheduledAt)}\n${session.taskAssignmentLabel(overdue[index])}',
+                      '${timestampLabel(overdue[index].scheduledAt)}${overdue[index].isRecurring ? ' · Recurring' : ''}\n${session.taskAssignmentLabel(overdue[index])}',
                     ),
                     trailing: const Icon(Icons.chevron_right, size: 20),
                     onTap: () => _openDetails(overdue[index]),

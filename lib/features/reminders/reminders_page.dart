@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../shared/widgets/care_page.dart';
@@ -54,17 +55,27 @@ class RemindersPage extends StatelessWidget {
                 const Text(
                   'Sync a care circle online with your caregiver membership first. Verified access expires after 24 hours.',
                 ),
-              if (!reminders.permissionGranted) ...[
+              if (!reminders.permissionGranted)
                 const Text(
                   'Notifications are not allowed. Enabling reminders requests access. If you already denied access, allow BantayCare notifications in system settings, then return here.',
                 ),
-                TextButton.icon(
-                  key: const ValueKey('reminder-system-settings'),
-                  onPressed: reminders.busy ? null : reminders.openSettings,
-                  icon: const Icon(Icons.settings_outlined),
-                  label: const Text('Open notification settings'),
+              if (!kIsWeb &&
+                  defaultTargetPlatform == TargetPlatform.android) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Sound but no banner? In system notification settings, select Care task reminders, choose Alerting or High importance, and enable Pop on screen, Show as pop-up, or banners (names vary by device). If categories are hidden, enable notification categories in system settings first. The category appears after your first reminder is scheduled.',
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Existing installations keep their previous channel settings; an app update cannot raise them. Notification permission alone does not enable banners. Android settings, Do Not Disturb, and device policies can suppress banners even when reminders make a sound. Return here and check permission and reminders after changing settings.',
                 ),
               ],
+              TextButton.icon(
+                key: const ValueKey('reminder-system-settings'),
+                onPressed: reminders.busy ? null : reminders.openSettings,
+                icon: const Icon(Icons.settings_outlined),
+                label: const Text('Open notification settings'),
+              ),
               Semantics(
                 liveRegion: true,
                 child: Text(

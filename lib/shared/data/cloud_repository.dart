@@ -1,4 +1,5 @@
 import '../models/care_models.dart';
+import '../models/task_recurrence.dart';
 
 class CloudRuleFailure implements Exception {
   const CloudRuleFailure(this.message);
@@ -34,10 +35,12 @@ class CircleData {
     required this.tasks,
     required this.handovers,
     this.identities = const [],
+    this.recurrences = const [],
   });
   final Patient patient;
   final List<Caregiver> members;
   final List<CareTask> tasks;
+  final List<TaskRecurrence> recurrences;
   final List<Handover> handovers;
 
   /// Minimal circle-scoped display identities, including former members.
@@ -90,4 +93,6 @@ abstract class CloudRepository {
   Future<void> acknowledge(String circleId, String id);
   Future<void> cancelHandover(String circleId, String id, String reason);
   Future<void> removeCaregiver(String circleId, String caregiverId);
+  Future<String> createRecurringTask(String circleId, RecurringTaskInput input);
+  Future<void> stopRecurringTask(String circleId, String recurrenceId);
 }

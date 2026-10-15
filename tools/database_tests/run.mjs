@@ -7,6 +7,7 @@ import { verifyRealtimeUpgrade } from './realtime_upgrade.mjs';
 import { verifyTaskDeletionUpgrade } from './task_deletion_upgrade.mjs';
 import { verifyHandoverCancellationUpgrade } from './handover_cancellation_upgrade.mjs';
 import { verifyCaregiverRemovalUpgrade } from './caregiver_removal_upgrade.mjs';
+import { verifyRecurringTasksUpgrade } from './recurring_tasks_upgrade.mjs';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { pgtap } from '@electric-sql/pglite-pgtap';
 
@@ -30,6 +31,7 @@ try {
     if (name === '20261011000400_task_deletion.sql') await verifyTaskDeletionUpgrade(db, migration);
     if (name === '20261011000500_handover_cancellation.sql') await verifyHandoverCancellationUpgrade(db, migration);
     if (name === '20261011000600_caregiver_removal.sql') await verifyCaregiverRemovalUpgrade(db, migration);
+    if (name === '20261015000700_recurring_tasks.sql') await verifyRecurringTasksUpgrade(db, migration);
     await db.exec(migration);
     console.log(`Applied ${name}`);
   }

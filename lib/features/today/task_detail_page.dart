@@ -10,6 +10,7 @@ import '../../shared/widgets/care_unavailable_page.dart';
 import '../../shared/widgets/session_storage_status.dart';
 import 'task_editor_page.dart';
 import 'task_deleted_page.dart';
+import 'recurring_tasks_page.dart';
 
 class TaskDetailPage extends StatelessWidget {
   const TaskDetailPage({
@@ -32,8 +33,10 @@ class TaskDetailPage extends StatelessWidget {
           children: [
             Text(task.title, style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 12),
-            const Text(
-              'Remove this pending task from the care plan? Handover snapshots will be kept. This cannot be undone.',
+            Text(
+              task.isRecurring
+                  ? 'Delete only this occurrence? It will not be regenerated. The repeating schedule and other occurrences stay unchanged. Handover snapshots will be kept.'
+                  : 'Remove this pending task from the care plan? Handover snapshots will be kept. This cannot be undone.',
             ),
           ],
         ),
@@ -82,6 +85,9 @@ class TaskDetailPage extends StatelessWidget {
       final overdue =
           !task.isComplete && task.scheduledAt.isBefore(session.date);
       final completion = task.completion;
+      final recurrence = session.recurrences
+          .where((r) => r.id == task.recurrenceId)
+          .firstOrNull;
       return Scaffold(
         appBar: AppBar(title: const Text('Task details')),
         body: SafeArea(
@@ -120,6 +126,16 @@ class TaskDetailPage extends StatelessWidget {
                     const SizedBox(height: 12),
                     Text(timestampLabel(task.scheduledAt)),
                     Text(session.taskAssignmentLabel(task)),
+                    if (task.isRecurring) ...[
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Recurring task · each occurrence is completed separately. Editing or deleting affects only this occurrence.',
+                      ),
+                      if (recurrence != null)
+                        Text(
+                          '${recurrence.summary}\nOriginal occurrence date: ${task.occurrenceDate}',
+                        ),
+                    ],
                     const Divider(height: 24),
                     const CareHeading('Instructions'),
                     const SizedBox(height: 8),
@@ -189,6 +205,21 @@ class TaskDetailPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: CareTokens.large),
+              if (recurrence != null) ...[
+                if (recurrence.stopped != null)
+                  const Text('This repeating schedule has been stopped.')
+                else
+                  OutlinedButton.icon(
+                    key: ValueKey('detail-stop-repeating-${recurrence.id}'),
+                    onPressed: session.canStopRecurringTask(recurrence.id)
+                        ? () =>
+                              confirmStopRepeating(context, session, recurrence)
+                        : null,
+                    icon: const Icon(Icons.event_busy_outlined),
+                    label: const Text('Stop repeating'),
+                  ),
+                const SizedBox(height: 12),
+              ],
               const Text(
                 'Task completion is separate from acknowledging a handover.',
               ),

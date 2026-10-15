@@ -40,6 +40,8 @@ class CareTask {
     required this.scheduledAt,
     required this.assignedCaregiverId,
     this.completion,
+    this.recurrenceId,
+    this.occurrenceDate,
   });
 
   final String id;
@@ -48,6 +50,9 @@ class CareTask {
   final DateTime scheduledAt;
   final String? assignedCaregiverId;
   final CareRecord? completion;
+  final String? recurrenceId;
+  final String? occurrenceDate;
+  bool get isRecurring => recurrenceId != null;
 
   bool get isComplete => completion != null;
 
@@ -58,6 +63,8 @@ class CareTask {
     scheduledAt: scheduledAt,
     assignedCaregiverId: assignedCaregiverId,
     completion: record,
+    recurrenceId: recurrenceId,
+    occurrenceDate: occurrenceDate,
   );
 }
 

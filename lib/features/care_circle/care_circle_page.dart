@@ -31,6 +31,10 @@ class CareCirclePage extends StatelessWidget {
             const Text(
               'This caregiver will lose access to this circle. Completed task records and handover history will be kept. Their other circles are unaffected.',
             ),
+            if (session.supportsRecurrence)
+              const Text(
+                'Repeating schedules assigned to them will generate unassigned tasks. Reassign individual occurrences from Today.',
+              ),
             const SizedBox(height: 8),
             const Text(
               'The assignment count may change before removal is confirmed.',

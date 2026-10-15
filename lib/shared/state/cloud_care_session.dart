@@ -4,6 +4,7 @@ import '../data/cloud_repository.dart';
 import '../data/connection_failure.dart';
 import '../data/offline_care_cache.dart';
 import '../models/care_models.dart';
+import '../models/task_recurrence.dart';
 import '../models/handover_draft.dart';
 import '../models/handover_review.dart';
 import 'care_state.dart';
@@ -89,6 +90,32 @@ class CloudCareSession extends CareState {
       List.unmodifiable(_data!.members.where((m) => m.role == 'caregiver'));
   @override
   List<CareTask> get tasks => List.unmodifiable(_data!.tasks);
+  @override
+  bool get supportsRecurrence => true;
+  @override
+  List<TaskRecurrence> get recurrences => List.unmodifiable(_data!.recurrences);
+  @override
+  Future<String?> createRecurringTask(RecurringTaskInput input) =>
+      _write(() => repository.createRecurringTask(circleId, input));
+  @override
+  bool canStopRecurringTask(String id) =>
+      isLoaded &&
+      !_disposed &&
+      !isReadOnly &&
+      !_saving &&
+      !_loading &&
+      !_needsRefresh &&
+      recurrences.any((r) => r.id == id && r.stopped == null);
+  @override
+  Future<bool> stopRecurringTask(String id) async {
+    if (!canStopRecurringTask(id)) return false;
+    return await _write(() async {
+          await repository.stopRecurringTask(circleId, id);
+          return true;
+        }) ??
+        false;
+  }
+
   @override
   List<CareTask> get pendingTasks =>
       List.unmodifiable(tasks.where((t) => !t.isComplete));

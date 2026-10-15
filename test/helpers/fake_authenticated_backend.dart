@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bantaycare/features/auth/auth_repository.dart';
 import 'package:bantaycare/shared/data/cloud_repository.dart';
 import 'package:bantaycare/shared/models/care_models.dart';
+import 'package:bantaycare/shared/models/task_recurrence.dart';
 
 // Fictional, test-only accounts. Production never constructs this backend.
 class FakeAuthRepository implements AuthRepository {
@@ -82,6 +83,15 @@ class FakeAuthRepository implements AuthRepository {
 }
 
 class FakeCloudRepository implements CloudRepository {
+  @override
+  Future<String> createRecurringTask(
+    String circleId,
+    RecurringTaskInput input,
+  ) async =>
+      throw UnimplementedError('Use a recurrence-aware fake for these tests.');
+  @override
+  Future<void> stopRecurringTask(String circleId, String recurrenceId) async =>
+      throw UnimplementedError('Use a recurrence-aware fake for these tests.');
   FakeCloudRepository({this.userId = 'caregiver', this.role = 'caregiver'});
   final String userId;
   final String role;
@@ -211,6 +221,7 @@ class FakeCloudRepository implements CloudRepository {
     data = CircleData(
       patient: data.patient,
       identities: data.identities,
+      recurrences: data.recurrences,
       members: data.members,
       tasks: [
         for (final t in data.tasks)
@@ -248,6 +259,7 @@ class FakeCloudRepository implements CloudRepository {
     data = CircleData(
       patient: data.patient,
       identities: data.identities,
+      recurrences: data.recurrences,
       members: data.members,
       tasks: data.tasks.where((t) => t.id != id).toList(),
       handovers: data.handovers,
@@ -281,6 +293,7 @@ class FakeCloudRepository implements CloudRepository {
     data = CircleData(
       patient: data.patient,
       identities: data.identities,
+      recurrences: data.recurrences,
       members: data.members,
       tasks: data.tasks,
       handovers: [
@@ -309,6 +322,7 @@ class FakeCloudRepository implements CloudRepository {
     data = CircleData(
       patient: data.patient,
       identities: data.identities,
+      recurrences: data.recurrences,
       members: data.members,
       tasks: data.tasks,
       handovers: [
@@ -389,6 +403,7 @@ class FakeCloudRepository implements CloudRepository {
     data = CircleData(
       patient: data.patient,
       identities: data.identities,
+      recurrences: data.recurrences,
       members: data.members,
       tasks: data.tasks,
       handovers: [

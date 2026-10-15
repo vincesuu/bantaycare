@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../app/design_tokens.dart';
 
 import '../../shared/formatters.dart';
 import '../../shared/models/care_models.dart';
+import '../../shared/models/task_recurrence.dart';
 import '../../shared/state/care_state.dart';
 import '../../shared/widgets/care_page.dart';
 import '../../shared/widgets/care_unavailable_page.dart';
@@ -36,6 +40,13 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
   TimeOfDay? _selectedTime;
   String? _selectedCaregiverId;
   bool _isSaving = false;
+  String _repeatKind = 'none';
+  final _weekdays = <int>{};
+  final _zoneController = TextEditingController();
+  final _endDateController = TextEditingController();
+  DateTime? _endDate;
+  bool _zoneRequested = false;
+  bool get _repeating => !_isEditing && _repeatKind != 'none';
 
   bool get _isEditing => widget.task != null;
 
@@ -64,6 +75,8 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
     _instructionsController.dispose();
     _dateController.dispose();
     _timeController.dispose();
+    _zoneController.dispose();
+    _endDateController.dispose();
     super.dispose();
   }
 
@@ -97,6 +110,35 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
     });
   }
 
+  Future<void> _detectZone() async {
+    if (_zoneRequested) return;
+    _zoneRequested = true;
+    tz_data.initializeTimeZones();
+    try {
+      final zone = await FlutterTimezone.getLocalTimezone();
+      if (mounted && _zoneController.text.isEmpty) {
+        setState(() => _zoneController.text = zone.identifier);
+      }
+    } catch (_) {
+      // Unsupported platforms keep an explicit, required manual zone field.
+    }
+  }
+
+  Future<void> _pickEndDate() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _endDate ?? _selectedDate ?? widget.session.date,
+      firstDate: DateTime(1900),
+      lastDate: DateTime(2200, 12, 31),
+      helpText: 'Choose final repeat date (inclusive)',
+    );
+    if (!mounted || date == null) return;
+    setState(() {
+      _endDate = date;
+      _endDateController.text = dateLabel(date);
+    });
+  }
+
   Future<void> _save() async {
     if (widget.session.isReadOnly ||
         _isSaving ||
@@ -124,13 +166,30 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
       time.hour,
       time.minute,
     );
-    final savedId = await widget.session.submitTask(
-      id: widget.task?.id,
-      title: _titleController.text,
-      details: _instructionsController.text,
-      scheduledAt: scheduledAt,
-      assignedCaregiverId: _selectedCaregiverId!,
-    );
+    final savedId = _repeating
+        ? await widget.session.createRecurringTask(
+            RecurringTaskInput(
+              title: _titleController.text,
+              details: _instructionsController.text,
+              repeatKind: _repeatKind,
+              weekdays: _repeatKind == 'daily'
+                  ? []
+                  : (_weekdays.toList()..sort()),
+              startDate: scheduleDate(date),
+              localTime:
+                  '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:00',
+              timeZone: _zoneController.text.trim(),
+              endDate: _endDate == null ? null : scheduleDate(_endDate!),
+              assignedCaregiverId: _selectedCaregiverId!,
+            ),
+          )
+        : await widget.session.submitTask(
+            id: widget.task?.id,
+            title: _titleController.text,
+            details: _instructionsController.text,
+            scheduledAt: scheduledAt,
+            assignedCaregiverId: _selectedCaregiverId!,
+          );
     if (!mounted) return;
     if (savedId == null) {
       setState(() => _isSaving = false);
@@ -178,6 +237,10 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
             const Text(
               'Title, scheduled date, time, and caregiver are required.',
             ),
+            if (widget.task?.isRecurring == true)
+              const Text(
+                'Recurring task: edits affect only this occurrence. The repeating schedule and other occurrences stay unchanged.',
+              ),
             const SizedBox(height: 24),
             Form(
               key: _formKey,
@@ -198,6 +261,74 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                         : null,
                   ),
                   const SizedBox(height: 16),
+                  if (!_isEditing && widget.session.supportsRecurrence) ...[
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('task-repeat'),
+                      initialValue: _repeatKind,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Repeats'),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'none',
+                          child: Text('Does not repeat'),
+                        ),
+                        DropdownMenuItem(value: 'daily', child: Text('Daily')),
+                        DropdownMenuItem(
+                          value: 'weekdays',
+                          child: Text('Selected weekdays'),
+                        ),
+                      ],
+                      onChanged: widget.session.isReadOnly || _isSaving
+                          ? null
+                          : (value) {
+                              setState(() => _repeatKind = value!);
+                              if (_repeating) _detectZone();
+                            },
+                    ),
+                    if (_repeatKind == 'weekdays')
+                      FormField<bool>(
+                        validator: (_) => _weekdays.isEmpty
+                            ? 'Select at least one weekday.'
+                            : null,
+                        builder: (field) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              children: [
+                                for (var day = 1; day <= 7; day++)
+                                  FilterChip(
+                                    key: ValueKey('repeat-day-$day'),
+                                    label: Text(
+                                      TaskRecurrence.dayNames[day - 1],
+                                    ),
+                                    selected: _weekdays.contains(day),
+                                    onSelected:
+                                        widget.session.isReadOnly || _isSaving
+                                        ? null
+                                        : (selected) {
+                                            setState(() {
+                                              selected
+                                                  ? _weekdays.add(day)
+                                                  : _weekdays.remove(day);
+                                            });
+                                            field.didChange(true);
+                                          },
+                                  ),
+                              ],
+                            ),
+                            if (field.errorText != null)
+                              Text(
+                                field.errorText!,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    const SizedBox(height: 16),
+                  ],
                   TextFormField(
                     enabled: !_isSaving && !widget.session.isReadOnly,
                     key: const ValueKey('task-instructions'),
@@ -218,7 +349,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                     controller: _dateController,
                     readOnly: true,
                     decoration: InputDecoration(
-                      labelText: 'Scheduled date',
+                      labelText: _repeating ? 'Start date' : 'Scheduled date',
                       hintText: 'Choose a date',
                       suffixIcon: IconButton(
                         tooltip: 'Choose scheduled date',
@@ -238,7 +369,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                     controller: _timeController,
                     readOnly: true,
                     decoration: InputDecoration(
-                      labelText: 'Scheduled time',
+                      labelText: _repeating ? 'Local time' : 'Scheduled time',
                       hintText: 'Choose a time',
                       suffixIcon: IconButton(
                         tooltip: 'Choose scheduled time',
@@ -252,7 +383,61 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                         : null,
                   ),
                   const SizedBox(height: 8),
-                  const Text('Times use this device’s local time.'),
+                  if (!_repeating)
+                    const Text('Times use this device’s local time.'),
+                  if (_repeating) ...[
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      key: const ValueKey('task-time-zone'),
+                      controller: _zoneController,
+                      enabled: !_isSaving && !widget.session.isReadOnly,
+                      decoration: const InputDecoration(
+                        labelText: 'Schedule time zone',
+                        hintText: 'e.g. Asia/Manila',
+                        helperText: 'IANA zone; auto-filled when available. Confirm before saving.',
+                      ),
+                      validator: (value) {
+                        try {
+                          tz.getLocation(value?.trim() ?? '');
+                          return null;
+                        } catch (_) {
+                          return 'Enter a valid IANA time zone, e.g. Asia/Manila.';
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      key: const ValueKey('task-end-date'),
+                      controller: _endDateController,
+                      readOnly: true,
+                      enabled: !_isSaving && !widget.session.isReadOnly,
+                      decoration: const InputDecoration(
+                        labelText: 'End date (optional, inclusive)',
+                        suffixIcon: Icon(Icons.calendar_today_outlined),
+                      ),
+                      onTap: _pickEndDate,
+                      validator: (_) =>
+                          _endDate != null &&
+                              _selectedDate != null &&
+                              _endDate!.isBefore(_selectedDate!)
+                          ? 'End date must be on or after the start date.'
+                          : null,
+                    ),
+                    if (_endDate != null)
+                      TextButton(
+                        onPressed: widget.session.isReadOnly || _isSaving
+                            ? null
+                            : () => setState(() {
+                                _endDate = null;
+                                _endDateController.clear();
+                              }),
+                        child: const Text('Remove end date'),
+                      ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'The server creates separate tasks through the next 35 days when synced. Time stays in this schedule zone across daylight-saving changes. Missing clock times shift forward; repeated clock times use the later occurrence. Each task is completed separately. Editing or deleting a task affects only that occurrence.',
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   KeyedSubtree(
                     key: ValueKey(

@@ -45,6 +45,13 @@ data until refreshed. **Remote changes require syncing.** No background cloud
 push, offline care write, or replay queue is added. Offline views and encrypted
 handover drafts retain their existing behavior.
 
+Recurring occurrences are ordinary tasks with separate IDs and completion
+records. Successful server sync materializes occurrences before this cache save;
+stopping a schedule, deleting an occurrence, or removing its assignee reconciles
+reminders through the same path. The server's 35-day generation horizon does not
+extend the reminder's 24-hour verification allowance or 60-slot cap. See
+[recurring task generation and setup](RECURRING_TASKS.md).
+
 Logout, account changes, confirmed Auth denial, and confirmed removal cancel
 notifications through the same scope-cleanup paths as care data. Removing one
 circle preserves the user's other circles. Expiry cancels scheduled reminders
@@ -64,6 +71,48 @@ delivered notification may remain. Opening the app reconciles it. These are
 platform delivery limits, not a remote-wipe guarantee.
 
 ## Notification privacy and navigation
+
+### Android heads-up banners
+
+Reminders now request `Importance.high` on Android 8+ and `Priority.high` for
+older Android versions. The previous default importance/priority allowed sound
+and notification-tray delivery without heads-up eligibility. Scheduling remains
+`inexactAllowWhileIdle`; banner eligibility does not require exact-alarm access.
+Generic content and private lock-screen visibility are unchanged.
+
+The channel ID remains **care_tasks_v1**, named **Care task reminders**. Android
+keeps an installed channel's original importance and user preferences; raising
+the code's default does not upgrade that channel. We never delete/replace it or
+ask users to reinstall or clear app data. Already-pending notifications may also
+retain their previous priority; fresh schedules use the new defaults.
+
+If you hear sound but see no banner:
+
+1. Open **Care Circle → Reminders → Open notification settings**. This action
+   stays available even when notification permission is already granted.
+2. Allow BantayCare notifications, then select **Care task reminders** under
+   notification categories. The category appears once a reminder is scheduled.
+   Some manufacturers first require enabling notification categories in system
+   settings. Alternatively, touch and hold a delivered reminder to find its
+   category settings.
+3. Select the alerting/highest interruptive importance option and enable
+   **Pop on screen**, **Show as pop-up**, or **banners**, depending on Android/OEM
+   wording. Android's labels may call heads-up importance **Urgent**. Ensure the
+   category is not silent. No channel reset is needed.
+4. Review **Do Not Disturb/Modes** and its visual-notification restrictions,
+   app/category settings, and manufacturer policies. These can suppress banners
+   even with notification permission and high importance. Android notification
+   cooldown can also reduce repeated interruptions. BantayCare does not bypass
+   these settings or request DND policy access.
+5. Return to BantayCare and tap **Check permission and reminders**, then test a
+   future assigned task while the device is unlocked. Permission checking tests
+   app-wide access and a blocked channel; permission granted is not a promise of
+   heads-up delivery. Standard alarms can still arrive late.
+
+See [Android channel importance and immutable settings](https://developer.android.com/develop/ui/compose/notifications/channels)
+and [notification importance, Do Not Disturb, and cooldown](https://developer.android.com/develop/ui/compose/notifications).
+
+### Private content and authorized task access
 
 The notification title is **BantayCare reminder**; its generic message asks the
 user to open the app to check a scheduled care task. No patient names, task titles,
@@ -120,9 +169,16 @@ unchanged. No SQL migration, cloud push service, or backend configuration is add
 
 ## Verification
 
-Passed locally: formatting, `flutter analyze` with no issues, **292 Flutter
-tests** (37 new reminder tests), and the Android debug APK build without private
-Supabase configuration. The merged Android manifest was checked for notification
+Passed locally for the banner fix: formatting (99 files unchanged),
+`flutter analyze` with no issues, and **300 Flutter tests** (45 reminder tests
+across the controller/UI and Android repository suites). Eight new regressions
+cover native high importance/priority with private/inexact configuration,
+installed/blocked channels, app-wide denial, settings failures, and access to
+settings while permission is granted. Native method calls are intercepted; these
+checks do not prove OS banner delivery.
+
+Previously passed, not rebuilt for this fix: the Android debug APK build without
+private Supabase configuration. The merged Android manifest was checked for notification
 permission and the scheduling receiver; no exact-alarm or boot permissions are
 present. SQL objects did not change, so database tests were not rerun. No iOS build
 was possible on this Windows workspace.
@@ -131,16 +187,21 @@ Run `dart format --output=none --set-exit-if-changed lib test`, `flutter analyze
 `flutter test`, and `flutter build apk --debug`. The debug build can compile without
 private Supabase configuration; it then displays the existing setup state.
 
-`reminders_test.dart` exercises planning, limits, timestamp/expiry boundaries,
+`reminders_test.dart` and `android_reminder_repository_test.dart` exercise planning,
+native notification configuration/settings, limits, timestamp/expiry boundaries,
 DST, stable IDs, multiple circles, sync reconciliation, permission denial,
 failures, logout/account isolation, removal, expiry, restart, and authenticated
 notification navigation. Notification APIs, secure settings, Auth and cloud
 services are test doubles. Existing offline/draft tests remain part of the full
 suite. Automated checks and an Android build do not establish actual OS delivery.
 
-**All new reminder delivery/device checks remain unverified.** Earlier
-user-reported Android emulator care/draft flows do not verify reminders. Still
-check:
+On **2026-10-15**, the user reported manually verified reminder sound and tray
+delivery on the **Android emulator**, with a **two-minute delay**. No heads-up
+banner appeared in that initial check. After the fix, the user reports **sound
+and banner delivery working with inexact timing** on the emulator. These are
+user-reported observations, not a timing guarantee or independently repeated
+tests. Physical-device and iOS delivery remain **unverified**, as do the full
+permission/settings, lifecycle and timing checks below. Still check:
 
 1. On Android 13+ and signed iOS, enable reminders with context; deny, grant in
    settings, revoke, and re-enable. Confirm no prompt on login or sync, no patient
@@ -158,8 +219,10 @@ check:
    deleted task or revoked circle, and during interrupted/failed network reads.
    Check accessibility, 200% text, small screens, and permission/settings return.
 
-Physical-device, iOS, hosted multi-account, real notification delivery, and native
-expiry/revocation/force-stop/reboot checks have not been performed for reminders.
+Beyond the reported emulator sound/banner delivery, physical-device, iOS, hosted
+multi-account, and native expiry/revocation/force-stop/reboot checks remain
+unverified. Cron and simultaneous hosted recurrence requests are also unverified;
+emulator notification delivery does not establish either.
 No remote migrations were applied. Existing versioned SQL migrations are unchanged.
 
 Official sources: [plugin setup and limitations](https://pub.dev/packages/flutter_local_notifications),

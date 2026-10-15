@@ -11,7 +11,8 @@ care records. Web and desktop remain online-only.
 ## Storage and authorization
 
 `OfflineCareCache` is the repository interface; `EncryptedCareCache` is the
-mobile implementation. Successful `read_care_circle` responses must contain the
+mobile implementation. Successful `sync_care_circle` responses (server generation
+followed by membership-checked `read_care_circle`) must contain the
 authenticated user's live membership before being cached. A circle-list fetch
 does not extend the verification time of cached care contents.
 
@@ -20,6 +21,11 @@ does not extend the verification time of cached care contents.
   circle identities (ID, display name, role). It excludes invitations, other
   users' emails, private profiles, and credentials. IDs and timestamps retain
   their precision; serialization uses UTC and display uses local time.
+- Recurring schedules and occurrence IDs/dates use the same encrypted, scoped
+  cache and verification lifetime. Their explicit calendar dates, wall times and
+  IANA zones retain their meaning. Offline viewing never generates occurrences
+  or changes/stops a rule; these require authenticated server sync/commands. See
+  [recurring tasks](RECURRING_TASKS.md).
 - Hive CE's `HiveAesCipher` encrypts the new
   `bantaycare_authenticated_cache_v1` box with a random 256-bit key. It lives in
   the app-support `authenticated_care` directory, with an explicit path rather

@@ -13,6 +13,7 @@ import 'package:bantaycare/shared/data/offline_care_cache.dart';
 import 'package:bantaycare/shared/models/care_models.dart';
 import 'package:bantaycare/shared/state/cloud_care_session.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -448,6 +449,38 @@ void main() {
       expect(repository.settingsCalls, 1);
       await controller.retry();
       expect(repository.requests, 1);
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
+    },
+  );
+
+  testWidgets(
+    'Android settings and banner guidance remain available with permission granted',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await start();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: RemindersPage(reminders: controller, isCaregiver: true),
+        ),
+      );
+      expect(controller.permissionGranted, isTrue);
+      expect(find.textContaining('Sound but no banner?'), findsOneWidget);
+      expect(find.textContaining('Do Not Disturb'), findsOneWidget);
+      expect(
+        find.textContaining('Notifications are not allowed.'),
+        findsNothing,
+      );
+      final settings = find.byKey(const ValueKey('reminder-system-settings'));
+      await tester.ensureVisible(settings);
+      await tester.tap(settings);
+      await tester.pumpAndSettle();
+      expect(repository.settingsCalls, 1);
+      expect(repository.requests, 0);
+      expect(repository.scheduled, hasLength(1));
+      debugDefaultTargetPlatformOverride = null;
       await tester.pumpWidget(const SizedBox());
       controller.dispose();
     },
