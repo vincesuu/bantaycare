@@ -9,6 +9,8 @@ import 'supabase_config.dart';
 import '../features/auth/auth_gate.dart';
 import '../features/auth/auth_repository.dart';
 import '../features/reminders/reminder_repository.dart';
+import '../features/account_deletion/deletion_repository.dart';
+import '../features/account_deletion/deletion_local_store.dart';
 
 class BantayCareApp extends StatelessWidget {
   const BantayCareApp({
@@ -19,6 +21,8 @@ class BantayCareApp extends StatelessWidget {
     this.cloudFactory,
     this.offlineCache,
     this.reminderRepository,
+    this.deletionRepository,
+    this.deletionLocalStore,
     this.config = const SupabaseConfig.environment(),
   });
 
@@ -28,6 +32,8 @@ class BantayCareApp extends StatelessWidget {
   final CloudRepositoryFactory? cloudFactory;
   final OfflineCareCache? offlineCache;
   final ReminderRepository? reminderRepository;
+  final DeletionRepository? deletionRepository;
+  final DeletionLocalStore? deletionLocalStore;
   final SupabaseConfig config;
 
   @override
@@ -47,6 +53,8 @@ class BantayCareApp extends StatelessWidget {
               cloudFactory: cloudFactory,
               offlineCache: offlineCache,
               reminderRepository: reminderRepository,
+              deletionRepository: deletionRepository,
+              deletionLocalStore: deletionLocalStore,
               clock: clock,
             ),
     );

@@ -13,10 +13,12 @@ class AuthController extends ChangeNotifier {
     this.repository, {
     this.cache = const NoOfflineCareCache(),
     DateTime Function()? clock,
+    this.locallyRestricted,
   }) : clock = clock ?? DateTime.now;
   final AuthRepository repository;
   final OfflineCareCache cache;
   final DateTime Function() clock;
+  final Future<bool> Function(String user)? locallyRestricted;
   String? cacheWarning;
   StreamSubscription<AuthNotice>? _subscription;
   AuthIdentity? identity;
@@ -32,10 +34,25 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> _useIdentity(AuthIdentity? next) async {
+    final previous = identity;
     identity = next;
     final generation = _generation;
     try {
-      final ready = cache.bindUser(next?.id);
+      final restrictionCheck = locallyRestricted;
+      if (restrictionCheck != null &&
+          previous != null &&
+          previous.id != next?.id) {
+        // Invalidate the old scope synchronously, before secure-storage IO.
+        final purge = cache.bindUser(null);
+        _notify();
+        await purge;
+        if (generation != _generation || identity?.id != next?.id) return;
+      }
+      final restricted = next != null && restrictionCheck != null
+          ? await restrictionCheck(next.id)
+          : false;
+      if (generation != _generation || identity?.id != next?.id) return;
+      final ready = cache.bindUser(restricted ? null : next?.id);
       _notify();
       await ready;
       if (generation == _generation && identity?.id == next?.id) {
@@ -88,9 +105,11 @@ class AuthController extends ChangeNotifier {
         var offlineAvailable = false;
         if (isConnectionFailure(issue) && cache.supported && local != null) {
           try {
-            await cache.bindUser(local.id);
-            offlineAvailable = (await cache.circles(local.id))
-                .any((c) => c.validAt(clock()));
+            final restricted = await locallyRestricted?.call(local.id) == true;
+            await cache.bindUser(restricted ? null : local.id);
+            offlineAvailable =
+                restricted ||
+                (await cache.circles(local.id)).any((c) => c.validAt(clock()));
           } catch (_) {
             cacheWarning = 'Offline storage is unreadable or unavailable. Reconnect to load care data.';
           }

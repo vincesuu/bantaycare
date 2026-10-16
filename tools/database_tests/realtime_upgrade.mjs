@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 // Called only with the runner's isolated, in-memory PGlite instance. Reconstruct
 // the pre-Realtime schema to test an upgrade with existing care data/publication.
 export async function verifyRealtimeUpgrade(db, migration) {
+  const existingTables = (await db.query("select tablename from pg_publication_tables where pubname='supabase_realtime' and tablename<>'care_circle_updates' order by tablename")).rows.map(row=>row.tablename);
   await db.exec(`
     begin;
     drop table public.care_circle_updates;
@@ -48,7 +49,7 @@ export async function verifyRealtimeUpgrade(db, migration) {
   assert.equal(signals.rows.length, 3, 'existing memberships receive signals');
   assert.ok(signals.rows.every(row => row.revision === 1 && row.is_member), 'backfill contains active signals only');
   const tables = (await db.query("select tablename from pg_publication_tables where pubname='supabase_realtime' order by tablename")).rows.map(row => row.tablename);
-  assert.deepEqual(tables, ['care_circle_updates', 'publication_upgrade_probe'], 'existing publication tables survive');
+  assert.deepEqual(tables, [...existingTables, 'care_circle_updates', 'publication_upgrade_probe'].sort(), 'existing publication tables survive');
   const options = (await db.query("select pubinsert, pubupdate, pubdelete, pubtruncate from pg_publication where pubname='supabase_realtime'")).rows[0];
   assert.deepEqual(options, { pubinsert: true, pubupdate: true, pubdelete: false, pubtruncate: false }, 'publication options survive');
   await db.exec("update public.tasks set title='Changed after upgrade'");

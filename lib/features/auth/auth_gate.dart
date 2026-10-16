@@ -18,6 +18,10 @@ import '../reminders/reminder_controller.dart';
 import '../reminders/reminder_repository.dart';
 import '../reminders/platform_reminder_repository.dart';
 import '../reminders/reminder_task_page.dart';
+import '../account_deletion/deletion_repository.dart';
+import '../account_deletion/deletion_local_store.dart';
+import '../account_deletion/deletion_controller.dart';
+import '../account_deletion/deletion_pages.dart';
 
 typedef CloudRepositoryFactory = CloudRepository Function(String userId);
 
@@ -29,6 +33,8 @@ class AuthGate extends StatefulWidget {
     this.cloudFactory,
     this.offlineCache,
     this.reminderRepository,
+    this.deletionRepository,
+    this.deletionLocalStore,
     this.clock,
   });
   final SupabaseConfig config;
@@ -36,6 +42,8 @@ class AuthGate extends StatefulWidget {
   final CloudRepositoryFactory? cloudFactory;
   final OfflineCareCache? offlineCache;
   final ReminderRepository? reminderRepository;
+  final DeletionRepository? deletionRepository;
+  final DeletionLocalStore? deletionLocalStore;
   final DateTime Function()? clock;
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -61,6 +69,7 @@ class _AuthGateState extends State<AuthGate> {
     _reminders,
   );
   AuthController? _controller;
+  DeletionController? _deletion;
   String? _initializationError;
   bool _initializing = false;
   String? _navigationScope;
@@ -92,6 +101,29 @@ class _AuthGateState extends State<AuthGate> {
         );
       }
       if (!mounted) return;
+      _deletion ??= DeletionController(
+        repository:
+            widget.deletionRepository ??
+            (widget.auth == null
+                ? SupabaseDeletionRepository(Supabase.instance.client)
+                : const NoDeletionRepository()),
+        local:
+            widget.deletionLocalStore ??
+            (widget.auth == null
+                ? platformDeletionLocalStore(widget.config.url)
+                : MemoryDeletionLocalStore()),
+        cache: _cache,
+        clock: widget.clock,
+        cleanup: (user) async {
+          if (_controller?.identity?.id != user) return;
+          await _cache.clearUser(user);
+          if (_controller?.identity?.id != user) return;
+          await _reminders.bindUser(null);
+          if (_reminders.error != null) {
+            throw StateError('Reminder cleanup not confirmed');
+          }
+        },
+      )..addListener(_scheduleReminderNavigation);
       final controller = AuthController(
         auth ??
             SupabaseAuthRepository(
@@ -100,9 +132,10 @@ class _AuthGateState extends State<AuthGate> {
             ),
         cache: _cache,
         clock: widget.clock,
+        locallyRestricted: _deletion!.locallyRestricted,
       );
       setState(() => _controller = controller);
-      controller.addListener(_scheduleReminderNavigation);
+      controller.addListener(_authChanged);
       unawaited(controller.start());
     } catch (_) {
       if (mounted) {
@@ -117,14 +150,21 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   void dispose() {
-    _controller?.removeListener(_scheduleReminderNavigation);
+    _controller?.removeListener(_authChanged);
     _controller?.dispose();
     _reminders.removeListener(_scheduleReminderNavigation);
     _reminders.dispose();
+    _deletion?.removeListener(_scheduleReminderNavigation);
+    _deletion?.dispose();
     super.dispose();
   }
 
   bool _tapScheduled = false;
+  void _authChanged() {
+    unawaited(_deletion?.bindUser(_controller?.identity?.id));
+    _scheduleReminderNavigation();
+  }
+
   bool _openingReminder = false;
   void _scheduleReminderNavigation() {
     if (!mounted || _tapScheduled || _openingReminder) return;
@@ -137,6 +177,7 @@ class _AuthGateState extends State<AuthGate> {
           controller == null ||
           controller.restoring ||
           controller.recovery ||
+          (_deletion?.restricted ?? true) ||
           identity == null) {
         return;
       }
@@ -152,7 +193,11 @@ class _AuthGateState extends State<AuthGate> {
             target: target,
             repository:
                 widget.cloudFactory?.call(identity.id) ??
-                SupabaseCareRepository(Supabase.instance.client, identity.id),
+                SupabaseCareRepository(
+                  Supabase.instance.client,
+                  identity.id,
+                  onAccessDenied: _deletion!.refresh,
+                ),
             cache: _cache,
             clock: widget.clock,
             isCurrentAccount: () =>
@@ -205,7 +250,7 @@ class _AuthGateState extends State<AuthGate> {
       );
     }
     return ListenableBuilder(
-      listenable: Listenable.merge([controller, _reminders]),
+      listenable: Listenable.merge([controller, _reminders, ?_deletion]),
       builder: (context, _) {
         Widget page;
         String scope;
@@ -242,6 +287,10 @@ class _AuthGateState extends State<AuthGate> {
               ),
             ),
           );
+        } else if (controller.identity != null &&
+            (_deletion?.restricted ?? true)) {
+          scope = 'deletion-${controller.identity!.id}';
+          page = DeletionStatusPage(deletion: _deletion!, auth: controller);
         } else if (controller.identity == null || controller.recovery) {
           scope = controller.recovery
               ? 'recovery-${controller.identity?.id}'
@@ -259,10 +308,15 @@ class _AuthGateState extends State<AuthGate> {
             controller: controller,
             cache: _cache,
             reminders: _reminders,
+            deletion: _deletion,
             clock: widget.clock,
             repository:
                 widget.cloudFactory?.call(user.id) ??
-                SupabaseCareRepository(Supabase.instance.client, user.id),
+                SupabaseCareRepository(
+                  Supabase.instance.client,
+                  user.id,
+                  onAccessDenied: _deletion!.refresh,
+                ),
           );
         }
         // Discard all care detail/editor routes as soon as identity/recovery changes.

@@ -13,6 +13,8 @@ import '../../shared/widgets/care_page.dart';
 import '../auth/auth_controller.dart';
 import '../reminders/reminder_controller.dart';
 import '../reminders/reminders_page.dart';
+import '../account_deletion/deletion_controller.dart';
+import '../account_deletion/deletion_pages.dart';
 
 class AccountCirclesPage extends StatefulWidget {
   const AccountCirclesPage({
@@ -22,6 +24,7 @@ class AccountCirclesPage extends StatefulWidget {
     required this.repository,
     this.cache = const NoOfflineCareCache(),
     this.reminders,
+    this.deletion,
     this.clock,
   });
   final String profileEmail;
@@ -29,6 +32,7 @@ class AccountCirclesPage extends StatefulWidget {
   final CloudRepository repository;
   final OfflineCareCache cache;
   final ReminderController? reminders;
+  final DeletionController? deletion;
   final DateTime Function()? clock;
   @override
   State<AccountCirclesPage> createState() => _AccountCirclesPageState();
@@ -347,6 +351,21 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
                           Text(widget.reminders!.navigationMessage!),
                       ],
                       const SizedBox(height: 8),
+                      if (widget.deletion?.supported == true)
+                        TextButton.icon(
+                          key: const ValueKey('delete-account-setting'),
+                          onPressed: _offlineAccount || session.isReadOnly
+                              ? null
+                              : () => Navigator.of(context).push<void>(
+                                  MaterialPageRoute(
+                                    builder: (_) => DeleteAccountPage(
+                                      deletion: widget.deletion!,
+                                    ),
+                                  ),
+                                ),
+                          icon: const Icon(Icons.person_off_outlined),
+                          label: const Text('Delete account'),
+                        ),
                       TextButton.icon(
                         onPressed: _chooseCircle,
                         icon: const Icon(Icons.groups_outlined),
@@ -429,6 +448,20 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
                 Text(widget.controller.error!),
               if (widget.controller.cacheWarning != null)
                 Text(widget.controller.cacheWarning!),
+              if (widget.deletion?.supported == true)
+                TextButton.icon(
+                  key: const ValueKey('delete-account-setting'),
+                  onPressed: _offlineAccount || _profile == null
+                      ? null
+                      : () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                DeleteAccountPage(deletion: widget.deletion!),
+                          ),
+                        ),
+                  icon: const Icon(Icons.person_off_outlined),
+                  label: const Text('Delete account'),
+                ),
               OutlinedButton.icon(
                 onPressed: _busy ? null : () => _load(),
                 icon: const Icon(Icons.refresh),

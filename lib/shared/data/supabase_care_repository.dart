@@ -8,9 +8,10 @@ import 'cloud_repository.dart';
 import 'connection_failure.dart';
 
 class SupabaseCareRepository implements CloudRepository {
-  SupabaseCareRepository(this.client, this.userId);
+  SupabaseCareRepository(this.client, this.userId, {this.onAccessDenied});
   final SupabaseClient client;
   final String userId;
+  final Future<void> Function()? onAccessDenied;
   static int _watchId = 0;
 
   void _checkIdentity() {
@@ -29,7 +30,11 @@ class SupabaseCareRepository implements CloudRepository {
       _checkIdentity();
       return result;
     } on PostgrestException catch (error) {
-      if (error.code == '42501') throw CloudAccessFailure(error.message);
+      if (error.code == '42501') {
+        await onAccessDenied?.call();
+        throw CloudAccessFailure(error.message);
+      }
+      if (error.code == 'PGRST116') await onAccessDenied?.call();
       if ([
         'PGRST301',
         'PGRST302',

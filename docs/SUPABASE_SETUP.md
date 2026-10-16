@@ -5,6 +5,20 @@ No Supabase project or credentials are bundled. Missing configuration displays
 
 ## Backend
 
+**Account deletion rollout requires migration 008, the account-deletion and
+finalize-account-deletions Edge Functions, server-only secrets and a scheduled
+finalizer. SQL alone cannot finalize Auth deletion.** On 2026-10-16 the user
+reported migration 008 applied, both Edge Functions deployed, Vault configured,
+and the 15-minute scheduler verified with HTTP 200 and
+`completed:0, deferred:0, failed:0`. This is an empty-batch check, not end-to-end
+success. Live deletion requests, cancellation, actual Auth deletion, device
+cleanup, physical-device and iOS testing remain unverified. See
+[exact deployment, scheduling and retention steps](ACCOUNT_DELETION.md).
+Deploy backend support before this app version; account-status verification
+blocks care routing when its RPC/setup is unavailable. Migration 007 was
+previously reported applied; 008 is now also reported applied. Do not reapply
+either migration to the existing project or duplicate its scheduled job.
+
 Create a new Supabase project. Enable Email authentication, **Confirm email**,
 and a minimum password length of **8** or stronger. Configure SMTP for real users;
 the default development email service has recipient restrictions/rate limits.

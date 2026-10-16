@@ -10,6 +10,14 @@ care records. Web and desktop remain online-only.
 
 ## Storage and authorization
 
+Account deletion adds a separate project/user restriction marker in platform
+secure storage. Requests require online password verification and confirmed
+local care/draft/reminder cleanup first. Known pending status blocks offline
+fallback across restart and clears this user's caches. Other disconnected
+devices cannot be cleared immediately; their existing verification allowance
+still expires within 24 hours. Status checks never extend it. See
+[account deletion and cleanup limits](ACCOUNT_DELETION.md#local-cleanup-and-disconnected-devices).
+
 `OfflineCareCache` is the repository interface; `EncryptedCareCache` is the
 mobile implementation. Successful `sync_care_circle` responses (server generation
 followed by membership-checked `read_care_circle`) must contain the

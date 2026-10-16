@@ -62,6 +62,14 @@ storage; logout/account change discards it. Native failures are reported without
 pretending that scheduling or cancellation succeeded, and do not convert a
 confirmed care write into a failed cloud write.
 
+Requesting or detecting account deletion also clears authenticated care/drafts
+and cancels this device's reminders. Cancellation does not turn reminders back
+on automatically. A pending account cannot use notification navigation into
+care. Other disconnected devices can retain previously scheduled generic alerts
+until they learn the status or their existing access/delivery allowance expires;
+there is no remote device-wipe guarantee. Native cleanup failures remain visible
+with retry. See [account deletion](ACCOUNT_DELETION.md).
+
 **Offline revocation cannot be immediate.** A disconnected device cannot learn
 about server removal before reconnect. A reminder can reflect the last verified
 schedule until that allowance expires. If the process is suspended/terminated,

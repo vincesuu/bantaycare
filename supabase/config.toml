@@ -19,3 +19,9 @@ minimum_password_length = 8
 [auth.email]
 enable_signup = true
 enable_confirmations = true
+
+[functions.account-deletion]
+verify_jwt = true
+
+[functions.finalize-account-deletions]
+verify_jwt = false # Explicit dedicated server-only secret is checked by handler.
