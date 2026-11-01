@@ -6,8 +6,10 @@ import '../models/care_models.dart';
 import '../models/task_recurrence.dart';
 import 'cloud_repository.dart';
 import 'connection_failure.dart';
+import '../models/circle_tools.dart';
+import '../../features/circle_tools/circle_tools_repository.dart';
 
-class SupabaseCareRepository implements CloudRepository {
+class SupabaseCareRepository implements CloudRepository, CircleToolsRepository {
   SupabaseCareRepository(this.client, this.userId, {this.onAccessDenied});
   final SupabaseClient client;
   final String userId;
@@ -231,6 +233,10 @@ class SupabaseCareRepository implements CloudRepository {
       (p) => p.id == data['circle']['patient_id'],
     );
     return CircleData(
+      contacts: [
+        for (final row in data['emergency_contacts'] as List? ?? [])
+          EmergencyContact.fromJson(Map<String, dynamic>.from(row)),
+      ],
       patient: Patient(
         id: patient.id,
         name: patient.name,
@@ -370,6 +376,97 @@ class SupabaseCareRepository implements CloudRepository {
       'p_circle_id': circleId,
       'p_recurrence_id': recurrenceId,
     });
+  }
+
+  @override
+  Future<void> saveDisplayName(String name) async {
+    await _rpc('save_display_name', {'p_name': name.trim()});
+  }
+
+  @override
+  Future<void> savePatientSummary(String circleId, String about) async {
+    await _rpc('save_patient_summary', {
+      'p_circle_id': circleId,
+      'p_about': about.trim(),
+    });
+  }
+
+  @override
+  Future<String> saveEmergencyContact(
+    String circleId, {
+    String? id,
+    required String name,
+    required String relationship,
+    required String phone,
+  }) async => await _rpc('save_emergency_contact', {
+    'p_circle_id': circleId,
+    'p_contact_id': id,
+    'p_name': name.trim(),
+    'p_relationship': relationship.trim(),
+    'p_phone': phone.trim(),
+  }) as String;
+  @override
+  Future<void> deleteEmergencyContact(String circleId, String id) async {
+    await _rpc('delete_emergency_contact', {
+      'p_circle_id': circleId,
+      'p_contact_id': id,
+    });
+  }
+
+  @override
+  Future<ActivityPageData> readActivity(
+    String circleId, {
+    CareActivity? before,
+  }) async => ActivityPageData.fromJson(
+    Map<String, dynamic>.from(
+      await _rpc('read_care_activity', {
+        'p_circle_id': circleId,
+        'p_before_at': before?.timestamp,
+        'p_before_id': before?.id,
+        'p_limit': 20,
+      }),
+    ),
+  );
+  @override
+  Future<CareReport> readReport(
+    String circleId,
+    String start,
+    String end,
+    String timeZone,
+  ) async {
+    final row = Map<String, dynamic>.from(
+      await _rpc('read_care_report', {
+        'p_circle_id': circleId,
+        'p_start': start,
+        'p_end': end,
+        'p_time_zone': timeZone,
+      }),
+    );
+    if (row['data']?['circle']?['id'] != circleId ||
+        row['data']?['circle']?['patient_id'] != userId) {
+      throw const CloudAccessFailure(
+        'The report does not belong to this account and circle.',
+      );
+    }
+    return CareReport(
+      circleId: circleId,
+      start: row['start'],
+      end: row['end'],
+      timeZone: row['time_zone'],
+      verifiedAt: DateTime.parse(row['verified_at']),
+      data: decodeCircle(Map<String, dynamic>.from(row['data'])),
+      snapshotCurrentTasks: {
+        for (final t in row['snapshot_current_tasks'])
+          t['id'] as String: t['completed_at'] == null
+              ? 'Pending'
+              : 'Completed',
+      },
+    );
+  }
+
+  @override
+  Future<void> verifyReportAccess(String circleId) async {
+    await _rpc('verify_care_report_access', {'p_circle_id': circleId});
   }
 }
 

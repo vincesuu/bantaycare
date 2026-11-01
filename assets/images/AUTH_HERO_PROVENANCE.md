@@ -1,4 +1,8 @@
-# BantayCare account-entry hero
+# Archived AI account-entry placeholder
+
+This file records the earlier `filipino_care_hero.png` asset. It is no longer
+referenced by the app. The current shared photo and its separate licensing status
+are documented in [CARE_HERO_PROVENANCE.md](CARE_HERO_PROVENANCE.md).
 
 - File: `assets/images/filipino_care_hero.png` (1024 × 1536 PNG).
 - Source: original image created for this project with the built-in imagegen

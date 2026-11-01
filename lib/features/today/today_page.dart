@@ -29,6 +29,8 @@ class _TodayPageState extends State<TodayPage> {
   CareState get session => widget.session;
   late DateTime _selectedDate;
   final _overduePanel = GlobalKey();
+  bool _showAllTasks = false, _showAllOverdue = false;
+  static const _taskPreview = 4, _overduePreview = 3;
 
   static int _byTime(CareTask first, CareTask second) {
     final time = first.scheduledAt.compareTo(second.scheduledAt);
@@ -43,7 +45,10 @@ class _TodayPageState extends State<TodayPage> {
 
   void _selectDate(DateTime date) {
     if (!mounted) return;
-    setState(() => _selectedDate = calendarDate(date));
+    setState(() {
+      _selectedDate = calendarDate(date);
+      _showAllTasks = false;
+    });
   }
 
   Future<void> _openEditor({CareTask? task}) async {
@@ -103,39 +108,46 @@ class _TodayPageState extends State<TodayPage> {
           ..sort(_byTime);
     final isToday = _selectedDate == calendarDate(now);
     final awaiting = session.handovers
-        .where(session.handoverNeedsReview)
+        .where(
+          (h) =>
+              session.handoverNeedsReview(h) &&
+              h.incomingCaregiverId == session.activeCaregiver.id,
+        )
         .length;
     return CarePage(
       key: const PageStorageKey('today'),
       children: [
-        Row(
-          children: [
-            InitialsAvatar(name: session.patient.name, size: 44),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    session.patient.name,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  Text(
-                    session.isDemo
-                        ? 'Fictional demo patient'
-                        : 'Patient ? shared care',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: CareTokens.muted),
-                  ),
-                ],
+        CarePanel(
+          glass: true,
+          child: Row(
+            children: [
+              InitialsAvatar(name: session.patient.name, size: 44),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      session.patient.name,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      session.isDemo
+                          ? 'Fictional demo patient'
+                          : 'Shared patient care',
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: CareTokens.muted),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Icon(
-              Icons.volunteer_activism_outlined,
-              color: CareTokens.teal,
-              size: 22,
-            ),
-          ],
+              const Icon(
+                Icons.volunteer_activism_outlined,
+                color: CareTokens.teal,
+                size: 22,
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 20),
         const CareHeading('Upcoming activity'),
@@ -234,6 +246,35 @@ class _TodayPageState extends State<TodayPage> {
         ),
         const SizedBox(height: 16),
         CarePanel(
+          key: const ValueKey('task-progress-summary'),
+          glass: true,
+          color: CareTokens.mint,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const CareHeading('Care progress'),
+              const SizedBox(height: 8),
+              Text(
+                '${session.completedTaskCount} of ${session.tasks.length} tasks complete',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              Semantics(
+                label:
+                    '${session.completedTaskCount} of ${session.tasks.length} tasks complete',
+                child: ExcludeSemantics(
+                  child: LinearProgressIndicator(
+                    value: session.tasks.isEmpty
+                        ? 0
+                        : session.completedTaskCount / session.tasks.length,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        CarePanel(
           padding: 12,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -246,7 +287,7 @@ class _TodayPageState extends State<TodayPage> {
                     header: true,
                     child: Text(
                       isToday
-                          ? 'Today activities'
+                          ? 'Today’s activities'
                           : 'Activities · ${dateLabel(_selectedDate)}',
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
@@ -280,7 +321,14 @@ class _TodayPageState extends State<TodayPage> {
                   ),
                 )
               else
-                for (var index = 0; index < activities.length; index++) ...[
+                for (
+                  var index = 0;
+                  index <
+                      (_showAllTasks
+                          ? activities.length
+                          : activities.length.clamp(0, _taskPreview));
+                  index++
+                ) ...[
                   if (index > 0) const Divider(),
                   TaskCard(
                     task: activities[index],
@@ -310,6 +358,20 @@ class _TodayPageState extends State<TodayPage> {
                     onDetails: () => _openDetails(activities[index]),
                   ),
                 ],
+              if (activities.length > _taskPreview)
+                TextButton.icon(
+                  key: const ValueKey('show-all-tasks'),
+                  onPressed: () =>
+                      setState(() => _showAllTasks = !_showAllTasks),
+                  icon: Icon(
+                    _showAllTasks ? Icons.expand_less : Icons.expand_more,
+                  ),
+                  label: Text(
+                    _showAllTasks
+                        ? 'Show fewer tasks'
+                        : 'Show all ${activities.length} tasks',
+                  ),
+                ),
             ],
           ),
         ),
@@ -328,11 +390,6 @@ class _TodayPageState extends State<TodayPage> {
               label: const Text('Repeating tasks'),
             ),
           ),
-        Text(
-          '${session.completedTaskCount} of ${session.tasks.length} tasks complete',
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: CareTokens.muted),
-        ),
         const SizedBox(height: 4),
         Text(
           'Recording as ${session.activeCaregiver.name}',
@@ -347,11 +404,22 @@ class _TodayPageState extends State<TodayPage> {
         const SizedBox(height: 20),
         CarePanel(
           key: _overduePanel,
-          padding: 12,
+          padding: 16,
           child: Column(
             key: const ValueKey('overdue-section'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (overdue.isNotEmpty) ...[
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    width: 36,
+                    height: 3,
+                    child: ColoredBox(color: CareTokens.error),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               CareHeading(
                 'Overdue (${overdue.length})',
                 subtitle:
@@ -365,33 +433,44 @@ class _TodayPageState extends State<TodayPage> {
                   ),
                 )
               else
-                for (var index = 0; index < overdue.length; index++) ...[
+                for (
+                  var index = 0;
+                  index <
+                      (_showAllOverdue
+                          ? overdue.length
+                          : overdue.length.clamp(0, _overduePreview));
+                  index++
+                ) ...[
                   if (index > 0) const Divider(),
-                  ListTile(
-                    key: ValueKey('overdue-${overdue[index].id}'),
-                    contentPadding: EdgeInsets.zero,
-                    minTileHeight: CareTokens.touchTarget,
-                    leading: const Icon(
-                      Icons.error_outline,
-                      color: CareTokens.error,
-                      size: 20,
-                    ),
-                    title: Text(overdue[index].title),
-                    subtitle: Text(
-                      '${timestampLabel(overdue[index].scheduledAt)}${overdue[index].isRecurring ? ' · Recurring' : ''}\n${session.taskAssignmentLabel(overdue[index])}',
-                    ),
-                    trailing: const Icon(Icons.chevron_right, size: 20),
-                    onTap: () => _openDetails(overdue[index]),
+                  OverdueTaskTile(
+                    task: overdue[index],
+                    assignment: session.taskAssignmentLabel(overdue[index]),
+                    onOpen: () => _openDetails(overdue[index]),
                   ),
                 ],
+              if (overdue.length > _overduePreview)
+                TextButton.icon(
+                  key: const ValueKey('show-all-overdue'),
+                  onPressed: () =>
+                      setState(() => _showAllOverdue = !_showAllOverdue),
+                  icon: Icon(
+                    _showAllOverdue ? Icons.expand_less : Icons.expand_more,
+                  ),
+                  label: Text(
+                    _showAllOverdue
+                        ? 'Show fewer overdue tasks'
+                        : 'Show all ${overdue.length} overdue tasks',
+                  ),
+                ),
             ],
           ),
         ),
         const SizedBox(height: 20),
         CarePhotoBanner(
           title: 'Care continues, together.',
-          subtitle:
-              '$awaiting ${awaiting == 1 ? 'handover awaits' : 'handovers await'} acknowledgment.',
+          subtitle: awaiting == 0
+              ? 'Care notes and handover history, in one place.'
+              : '$awaiting ${awaiting == 1 ? 'handover awaits' : 'handovers await'} your acknowledgment.',
           actionLabel: 'Open handover',
           onPressed: widget.onOpenHandover,
         ),

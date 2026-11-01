@@ -114,10 +114,7 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Awaiting acknowledgment'), findsOneWidget);
-        expect(
-          tester.widget<FilledButton>(_acknowledge).onPressed != null,
-          id == 'recipient',
-        );
+        expect(_acknowledge, id == 'recipient' ? findsOneWidget : findsNothing);
         expect(find.text('Original task snapshot'), findsOneWidget);
         expect(find.text('Current task status'), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -153,13 +150,16 @@ void main() {
       );
       for (final entry in [sent, received]) {
         expect(
-          find.descendant(of: entry, matching: find.text('View details')),
+          find.descendant(of: entry, matching: find.text('View handover')),
           findsOneWidget,
         );
         expect(tester.widget<ListTile>(entry).onTap, isNotNull);
       }
       expect(
-        find.descendant(of: sent, matching: find.text('Not yet acknowledged')),
+        find.descendant(
+          of: sent,
+          matching: find.text('Awaiting acknowledgment'),
+        ),
         findsOneWidget,
       );
       expect(
@@ -176,7 +176,7 @@ void main() {
       await _tap(tester, find.byTooltip('Back'));
       await _tap(tester, sent);
       expect(find.text('Review care'), findsOneWidget);
-      expect(tester.widget<FilledButton>(_acknowledge).onPressed, isNull);
+      expect(_acknowledge, findsNothing);
     },
   );
 
@@ -233,7 +233,7 @@ void main() {
             .id,
         'task',
       );
-      expect(tester.widget<FilledButton>(_acknowledge).onPressed, isNull);
+      expect(_acknowledge, findsNothing);
       await _tap(tester, find.byTooltip('Back'));
       expect(find.byKey(const ValueKey('handover-note')), findsNothing);
       expect(
@@ -346,7 +346,7 @@ void main() {
       );
       expect(session.handover, same(record));
       expect(session.tasks, isEmpty);
-      expect(tester.widget<FilledButton>(_acknowledge).onPressed, isNull);
+      expect(_acknowledge, findsNothing);
     },
   );
 
@@ -422,7 +422,7 @@ void main() {
     // off-screen center of the entire tile.
     final details = find.descendant(
       of: history,
-      matching: find.text('View details'),
+      matching: find.text('View handover'),
     );
     await tester.ensureVisible(details);
     await tester.pumpAndSettle();

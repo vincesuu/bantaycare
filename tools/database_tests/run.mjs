@@ -10,6 +10,7 @@ import { verifyCaregiverRemovalUpgrade } from './caregiver_removal_upgrade.mjs';
 import { verifyRecurringTasksUpgrade } from './recurring_tasks_upgrade.mjs';
 import { verifyAccountDeletionUpgrade } from './account_deletion_upgrade.mjs';
 import { verifyAccountStatusUpgrade } from './account_status_upgrade.mjs';
+import { verifyCircleToolsUpgrade } from './circle_tools_upgrade.mjs';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { pgtap } from '@electric-sql/pglite-pgtap';
 
@@ -37,6 +38,7 @@ try {
     if (name === '20261015000700_recurring_tasks.sql') await verifyRecurringTasksUpgrade(db, migration);
     if (name === '20261016000800_account_deletion.sql') await verifyAccountDeletionUpgrade(db, migration);
     if (name === '20261101000900_account_status_guard.sql') await verifyAccountStatusUpgrade(db, migration);
+    if (name === '20261101001000_circle_tools.sql') await verifyCircleToolsUpgrade(db, migration);
     await db.exec(migration);
     console.log(`Applied ${name}`);
   }

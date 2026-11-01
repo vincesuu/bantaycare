@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/formatters.dart';
 import '../../../shared/models/care_models.dart';
+import '../../../shared/widgets/care_field_hints.dart';
 
 class CancelHandoverDialog extends StatefulWidget {
   const CancelHandoverDialog({
@@ -59,6 +60,8 @@ class _CancelHandoverDialogState extends State<CancelHandoverDialog> {
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
               labelText: 'Cancellation reason',
+              hintText: CareFieldHints.cancellationReason,
+              hintMaxLines: 4,
               alignLabelWithHint: true,
             ),
             validator: (value) => value == null || value.trim().isEmpty

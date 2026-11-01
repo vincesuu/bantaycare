@@ -7,6 +7,7 @@ import '../models/care_models.dart';
 import '../models/task_recurrence.dart';
 import '../models/handover_draft.dart';
 import '../models/handover_review.dart';
+import '../models/circle_tools.dart';
 import 'care_state.dart';
 import 'handover_draft_state.dart';
 
@@ -48,6 +49,14 @@ class CloudCareSession extends CareState {
   @override
   String? get cacheError => _cacheError;
   CircleData? _data;
+  int syncRevision = 0;
+  List<EmergencyContact> get emergencyContacts =>
+      List.unmodifiable(_data!.contacts);
+  Future<void> rejectAccess(CloudAccessFailure failure) async {
+    invalidateCircleAccess(authentication: failure.authentication);
+    await _purgeCache(authentication: failure.authentication);
+  }
+
   bool _loading = false;
   bool _saving = false;
   bool _disposed = false;
@@ -462,6 +471,7 @@ class CloudCareSession extends CareState {
     if (!_current(generation)) return;
     final synced = _clock().toUtc();
     _data = data;
+    syncRevision++;
     _offline = false;
     _verificationPending = false;
     _lastSyncedAt = synced;

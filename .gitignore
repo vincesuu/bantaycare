@@ -94,6 +94,11 @@ secrets.*.json
 *.key
 *.p12
 *.pfx
+*.p8
+*.mobileprovision
+*.provisionprofile
+*.keychain
+*.keychain-db
 *.keystore
 *.jks
 key.properties

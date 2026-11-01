@@ -51,6 +51,17 @@ missing/unreachable request endpoints never show a successful request.
 
 ## Patient impact
 
+Migration 010 adds emergency contacts and immutable care activity. Its cascading
+circle references and scoped event guard let the existing patient finalizer
+remove both tables within the existing transaction capability. Caregiver
+finalization resolves retained activity actors/targets as **Deleted caregiver**
+through circle identities. Free-text event titles and patient-managed contact
+names/phone numbers are not automatically redacted. Exported PDF copies and
+native share temporaries remain outside the encrypted care cache and cannot be
+recalled by account deletion/logout. See [circle-tools retention and setup](CIRCLE_TOOLS.md).
+010 deployment and the new hosted/native cleanup checks remain unverified; no
+Edge Function redeployment or scheduler change is required for this batch.
+
 - Requesting suspends the owned circle immediately through server authorization,
   without removing its current memberships. Both direct RLS reads and care RPCs
   deny access, including caregiver writes and optional recurrence generation.

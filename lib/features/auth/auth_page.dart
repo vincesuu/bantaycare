@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/design_tokens.dart';
-import '../../shared/widgets/care_page.dart';
 import '../../shared/widgets/care_components.dart';
+import '../../shared/widgets/care_field_hints.dart';
+import '../../shared/widgets/care_page.dart';
 import 'auth_controller.dart';
 import 'auth_welcome_page.dart';
 import 'widgets/auth_hero.dart';
@@ -70,7 +71,16 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   Future<void> _submit() async {
-    if (widget.controller.busy || !_form.currentState!.validate()) return;
+    if (widget.controller.busy) return;
+    final invalid = _form.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      await Scrollable.ensureVisible(
+        invalid.first.context,
+        alignment: .1,
+        duration: CareMotion.duration(context),
+      );
+      return;
+    }
     FocusScope.of(context).unfocus();
     final controller = widget.controller;
     switch (_mode) {
@@ -174,7 +184,7 @@ class _AuthPageState extends State<AuthPage> {
               ? signup
                     ? 'Join the people who share your care.'
                     : 'Sign in to keep care connected.'
-              : 'Coordinate care with the people in your patient’s care circle.',
+              : 'Enter your account email. We’ll send you a link to reset your password.',
           style: photoForm
               ? const TextStyle(color: CareTokens.muted, fontSize: 14)
               : null,
@@ -188,14 +198,11 @@ class _AuthPageState extends State<AuthPage> {
           const SizedBox(height: 16),
         ],
         if (widget.controller.error != null) ...[
-          CareEmptyState(
-            title: 'Please try again',
-            message: widget.controller.error!,
-          ),
+          CareFeedback(widget.controller.error!),
           const SizedBox(height: 16),
         ],
         if (_message != null) ...[
-          Semantics(liveRegion: true, child: Text(_message!)),
+          CareFeedback(_message!, tone: CareTone.success),
           const SizedBox(height: 16),
         ],
         Form(
@@ -211,8 +218,10 @@ class _AuthPageState extends State<AuthPage> {
                     enabled: !busy,
                     maxLength: 100,
                     textInputAction: TextInputAction.next,
+                    textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
                       labelText: 'Display name',
+                      hintText: CareFieldHints.displayName,
                     ),
                     autofillHints: const [AutofillHints.name],
                     validator: (v) => v == null || v.trim().isEmpty
@@ -222,10 +231,12 @@ class _AuthPageState extends State<AuthPage> {
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     isExpanded: true,
+                    isDense: false,
                     itemHeight: null,
                     key: const ValueKey('auth-role'),
                     initialValue: _role,
                     decoration: const InputDecoration(labelText: 'Your role'),
+                    hint: const Text('Choose your role'),
                     items: const [
                       DropdownMenuItem(
                         value: 'patient',
@@ -265,7 +276,10 @@ class _AuthPageState extends State<AuthPage> {
                         confirmation || _mode == AuthPageMode.forgot
                         ? (_) => _submit()
                         : null,
-                    decoration: const InputDecoration(labelText: 'Email'),
+                    decoration: const InputDecoration(
+                      labelText: 'Email',
+                      hintText: CareFieldHints.email,
+                    ),
                     validator: (v) =>
                         v == null ||
                             !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
@@ -281,6 +295,7 @@ class _AuthPageState extends State<AuthPage> {
                     controller: _password,
                     enabled: !busy,
                     obscureText: !_showPassword,
+                    keyboardType: TextInputType.visiblePassword,
                     autocorrect: false,
                     enableSuggestions: false,
                     textInputAction: signup || recovery
@@ -296,6 +311,9 @@ class _AuthPageState extends State<AuthPage> {
                     ],
                     decoration: InputDecoration(
                       labelText: 'Password',
+                      hintText: signup || recovery
+                          ? CareFieldHints.newPassword
+                          : CareFieldHints.password,
                       suffixIcon: IconButton(
                         tooltip: _showPassword
                             ? 'Hide password'
@@ -327,6 +345,7 @@ class _AuthPageState extends State<AuthPage> {
                     controller: _confirm,
                     enabled: !busy,
                     obscureText: !_showConfirmation,
+                    keyboardType: TextInputType.visiblePassword,
                     autocorrect: false,
                     enableSuggestions: false,
                     autofillHints: const [AutofillHints.newPassword],
@@ -334,6 +353,7 @@ class _AuthPageState extends State<AuthPage> {
                     onFieldSubmitted: (_) => _submit(),
                     decoration: InputDecoration(
                       labelText: 'Confirm password',
+                      hintText: CareFieldHints.confirmPassword,
                       suffixIcon: IconButton(
                         tooltip: _showConfirmation
                             ? 'Hide password confirmation'

@@ -1,30 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../../../app/app_images.dart';
+import '../../../shared/widgets/care_hero_image.dart';
 import '../../../app/design_tokens.dart';
 
-/// Decorative, fictional people. Cropping stays in Flutter so the source is
-/// replaceable without modifying the original image.
+/// Decorative care image. The shared crop preserves both faces and keeps the
+/// supplied source unchanged. See assets/images/README.md for provenance.
 class AuthHeroPhoto extends StatelessWidget {
   const AuthHeroPhoto({super.key});
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-    AppImages.authHero,
-    fit: BoxFit.cover,
-    alignment: Alignment.topCenter,
-    excludeFromSemantics: true,
-    errorBuilder: (_, _, _) => const ColoredBox(
-      color: CareTokens.mint,
-      child: Center(
-        child: Icon(
-          Icons.volunteer_activism_outlined,
-          size: 56,
-          color: CareTokens.deepTeal,
-        ),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => const CareHeroImage();
 }
 
 class AuthPhotoHeader extends StatelessWidget {

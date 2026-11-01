@@ -106,6 +106,11 @@ void main() {
 
       await _tap(tester, find.byKey(const ValueKey('reset-demo-data')));
       await _tap(tester, find.byKey(const ValueKey('confirm-reset-demo')));
+      expect(find.text('Demo data reset.'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('get-started')).hitTestable(),
+        findsOneWidget,
+      );
       await finishWelcome(tester);
       expect(find.text('1 of 4 tasks complete'), findsOneWidget);
       expect(repository.resets, 1);

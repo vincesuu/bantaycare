@@ -4,11 +4,12 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../app/design_tokens.dart';
-
 import '../../shared/formatters.dart';
 import '../../shared/models/care_models.dart';
 import '../../shared/models/task_recurrence.dart';
 import '../../shared/state/care_state.dart';
+import '../../shared/widgets/care_components.dart';
+import '../../shared/widgets/care_field_hints.dart';
 import '../../shared/widgets/care_page.dart';
 import '../../shared/widgets/care_unavailable_page.dart';
 import '../../shared/widgets/session_storage_status.dart';
@@ -260,7 +261,10 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                     key: const ValueKey('task-title'),
                     controller: _titleController,
                     maxLength: 200,
-                    decoration: const InputDecoration(labelText: 'Title'),
+                    decoration: const InputDecoration(
+                      labelText: 'Title',
+                      hintText: CareFieldHints.taskTitle,
+                    ),
                     textCapitalization: TextCapitalization.sentences,
                     textInputAction: TextInputAction.next,
                     validator: (value) => value == null || value.trim().isEmpty
@@ -273,6 +277,8 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                       key: const ValueKey('task-repeat'),
                       initialValue: _repeatKind,
                       isExpanded: true,
+                      isDense: false,
+                      itemHeight: null,
                       decoration: const InputDecoration(labelText: 'Repeats'),
                       items: const [
                         DropdownMenuItem(
@@ -343,6 +349,8 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                     controller: _instructionsController,
                     decoration: const InputDecoration(
                       labelText: 'Instructions (optional)',
+                      hintMaxLines: 4,
+                      hintText: CareFieldHints.taskInstructions,
                       alignLabelWithHint: true,
                     ),
                     textCapitalization: TextCapitalization.sentences,
@@ -360,7 +368,9 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                       hintText: 'Choose a date',
                       suffixIcon: IconButton(
                         tooltip: 'Choose scheduled date',
-                        onPressed: widget.session.isReadOnly ? null : _pickDate,
+                        onPressed: widget.session.isReadOnly || _isSaving
+                            ? null
+                            : _pickDate,
                         icon: const Icon(Icons.calendar_today_outlined),
                       ),
                     ),
@@ -380,7 +390,9 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                       hintText: 'Choose a time',
                       suffixIcon: IconButton(
                         tooltip: 'Choose scheduled time',
-                        onPressed: widget.session.isReadOnly ? null : _pickTime,
+                        onPressed: widget.session.isReadOnly || _isSaving
+                            ? null
+                            : _pickTime,
                         icon: const Icon(Icons.access_time),
                       ),
                     ),
@@ -397,11 +409,15 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                     TextFormField(
                       key: const ValueKey('task-time-zone'),
                       controller: _zoneController,
+                      keyboardType: TextInputType.url,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.next,
                       enabled: !_isSaving && !widget.session.isReadOnly,
                       decoration: const InputDecoration(
                         labelText: 'Schedule time zone',
-                        hintText: 'e.g. Asia/Manila',
-                        helperText: 'IANA zone; auto-filled when available. Confirm before saving.',
+                        hintText: CareFieldHints.timeZone,
+                        helperText: 'Detected when available. Check this zone before saving.',
                       ),
                       validator: (value) {
                         try {
@@ -419,7 +435,9 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                       readOnly: true,
                       enabled: !_isSaving && !widget.session.isReadOnly,
                       decoration: const InputDecoration(
-                        labelText: 'End date (optional, inclusive)',
+                        labelText: 'End date (optional)',
+                        hintText: 'Choose a final repeat date',
+                        helperText: 'Includes occurrences on this date.',
                         suffixIcon: Icon(Icons.calendar_today_outlined),
                       ),
                       onTap: _pickEndDate,
@@ -442,7 +460,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                       ),
                     const SizedBox(height: 8),
                     const Text(
-                      'The server creates separate tasks through the next 35 days when synced. Time stays in this schedule zone across daylight-saving changes. Missing clock times shift forward; repeated clock times use the later occurrence. Each task is completed separately. Editing or deleting a task affects only that occurrence.',
+                      'Syncing creates separate tasks for the next 35 days. Each occurrence is completed, edited or deleted separately.\n\nThe schedule uses this time zone across daylight-saving changes. Missing clock times shift forward; repeated clock times use the later occurrence.',
                     ),
                   ],
                   const SizedBox(height: 16),
@@ -454,6 +472,8 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                       key: const ValueKey('task-caregiver'),
                       initialValue: _selectedCaregiverId,
                       isExpanded: true,
+                      isDense: false,
+                      itemHeight: null,
                       decoration: const InputDecoration(
                         labelText: 'Assigned caregiver',
                       ),
@@ -478,6 +498,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                     ),
                   ),
                   const SizedBox(height: 24),
+                  if (_isSaving) const CareLoading('Saving task…'),
                   Wrap(
                     spacing: 12,
                     runSpacing: 8,
@@ -487,7 +508,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
                         onPressed: widget.session.isReadOnly || _isSaving
                             ? null
                             : _save,
-                        child: const Text('Save task'),
+                        child: Text(_isSaving ? 'Saving task…' : 'Save task'),
                       ),
                       TextButton(
                         onPressed: _isSaving

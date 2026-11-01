@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../state/care_state.dart';
 import 'care_page.dart';
+import 'care_components.dart';
 import 'session_storage_status.dart';
 
 class CareUnavailablePage extends StatelessWidget {
@@ -13,7 +14,14 @@ class CareUnavailablePage extends StatelessWidget {
     body: SafeArea(
       child: CarePage(
         children: [
-          Text(session.loadError ?? 'Loading care data…'),
+          if (session.isLoading)
+            const CareLoading('Loading care data…')
+          else
+            CareFeedback(
+              session.loadError ??
+                  'Care data is unavailable. Check your connection and retry.',
+            ),
+          const SizedBox(height: 12),
           if (session.saveError != null ||
               session.cacheError != null ||
               session.isOffline)

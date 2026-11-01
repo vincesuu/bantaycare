@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/design_tokens.dart';
 import '../models/care_models.dart';
+import 'care_glass.dart';
 
 enum CareTone { neutral, info, success, warning, error }
 
@@ -110,16 +111,20 @@ class CarePanel extends StatelessWidget {
     required this.child,
     this.color,
     this.padding = CareTokens.inset,
+    this.glass = false,
   });
   final Widget child;
   final Color? color;
   final double padding;
+  final bool glass;
 
   @override
-  Widget build(BuildContext context) => Card(
-    color: color,
-    child: Padding(padding: EdgeInsets.all(padding), child: child),
-  );
+  Widget build(BuildContext context) => glass
+      ? CareGlassPanel(tint: color, padding: padding, child: child)
+      : Card(
+          color: color,
+          child: Padding(padding: EdgeInsets.all(padding), child: child),
+        );
 }
 
 class CareHeading extends StatelessWidget {
@@ -215,6 +220,7 @@ class PatientSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CarePanel(
+    glass: true,
     padding: compact ? CareTokens.large : CareTokens.inset,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -245,7 +251,11 @@ class PatientSummary extends StatelessWidget {
         ),
         if (!compact) ...[
           const SizedBox(height: CareTokens.large),
-          Text(patient.about),
+          Text(
+            patient.about.isEmpty
+                ? 'No patient summary added yet.'
+                : patient.about,
+          ),
         ],
       ],
     ),
@@ -258,10 +268,12 @@ class CareEmptyState extends StatelessWidget {
     required this.title,
     required this.message,
     this.icon = Icons.check_circle_outline,
+    this.action,
   });
   final String title;
   final String message;
   final IconData icon;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => CarePanel(
@@ -269,11 +281,159 @@ class CareEmptyState extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: CareTokens.navy, size: 28),
+        ExcludeSemantics(child: Icon(icon, color: CareTokens.navy, size: 28)),
         const SizedBox(height: CareTokens.medium),
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        Semantics(
+          header: true,
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        ),
         const SizedBox(height: CareTokens.small),
         Text(message),
+        if (action != null) ...[
+          const SizedBox(height: CareTokens.medium),
+          action!,
+        ],
+      ],
+    ),
+  );
+}
+
+/// Readable, announced feedback that does not rely on color alone.
+class CareFeedback extends StatelessWidget {
+  const CareFeedback(this.message, {super.key, this.tone = CareTone.error});
+  final String message;
+  final CareTone tone;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      margin: const EdgeInsets.symmetric(vertical: CareTokens.small),
+      padding: const EdgeInsets.all(CareTokens.medium),
+      decoration: BoxDecoration(
+        color: tone.background,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ExcludeSemantics(
+            child: Icon(
+              tone == CareTone.success
+                  ? Icons.check_circle_outline
+                  : Icons.info_outline,
+              color: tone.foreground,
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: CareTokens.small),
+          Expanded(
+            child: Text(message, style: TextStyle(color: tone.foreground)),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class CareLoading extends StatelessWidget {
+  const CareLoading(this.label, {super.key});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    label: label,
+    child: ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: CareTokens.medium),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(label),
+            const SizedBox(height: CareTokens.small),
+            LinearProgressIndicator(
+              value: CareMotion.reduced(context) ? .5 : null,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Aligned navigation/settings control. Disabled rows keep their access state.
+class CareActionRow extends StatelessWidget {
+  const CareActionRow({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.subtitle,
+    this.destructive = false,
+  });
+  final String label;
+  final IconData icon;
+  final VoidCallback? onTap;
+  final String? subtitle;
+  final bool destructive;
+  @override
+  Widget build(BuildContext context) {
+    final color = destructive ? CareTokens.error : CareTokens.teal;
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      child: ListTile(
+        enabled: onTap != null,
+        onTap: onTap,
+        minTileHeight: 56,
+        minLeadingWidth: 32,
+        horizontalTitleGap: 12,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: Container(
+          width: 32,
+          height: 32,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: destructive ? CareTokens.errorSurface : CareTokens.mint,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            icon,
+            size: 20,
+            color: onTap == null ? Theme.of(context).disabledColor : color,
+          ),
+        ),
+        title: Text(
+          label,
+          style: Theme.of(context).textTheme.titleSmall
+              ?.copyWith(color: destructive && onTap != null ? color : null),
+        ),
+        subtitle: subtitle == null ? null : Text(subtitle!),
+        trailing: const Icon(Icons.chevron_right, size: 18),
+      ),
+    );
+  }
+}
+
+class CareActionGroup extends StatelessWidget {
+  const CareActionGroup({super.key, required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => CarePanel(
+    glass: true,
+    padding: 0,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Divider(),
+            ),
+          children[i],
+        ],
       ],
     ),
   );

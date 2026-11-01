@@ -5,6 +5,18 @@ No Supabase project or credentials are bundled. Missing configuration displays
 
 ## Backend
 
+**Circle-tools batch after checkpoint 9f258f7:** migration
+`20261101001000_circle_tools.sql` is prepared; hosted deployment is **unconfirmed**.
+The [backup checkpoint](CHECKPOINT_2026-11-01.md) records fresh local checks and
+unverified setup/device items. No migrations or hosted settings changed during
+that backup. Existing
+environments through 009 need only that reviewed new migration for profile and
+summary editing, contacts, activity and owner reports. Do not reapply older
+migrations, deploy functions or change scheduling for this batch. It reuses the
+existing per-user Realtime signals and private account-cleanup capability; new
+table contents do not need publication. See [exact deployment order, permissions,
+retention, dependency setup and manual walkthrough](CIRCLE_TOOLS.md).
+
 **Account deletion rollout requires migration 008, the account-deletion and
 finalize-account-deletions Edge Functions, server-only secrets and a scheduled
 finalizer. SQL alone cannot finalize Auth deletion.** On 2026-10-16 the user
@@ -63,7 +75,7 @@ RLS, grant client table writes, or auto-admit accounts based on role/email domai
 For recurring tasks, **20261015000700_recurring_tasks.sql** was applied successfully,
 as reported by the user on **2026-10-15**. Do not reapply it to that project.
 Recurrence requires migrations through 007; new environments running the current
-client need all versioned migrations through 009 in filename order. The client uses `sync_care_circle`,
+client need all versioned migrations through 010 in filename order. The client uses `sync_care_circle`,
 which generates bounded occurrences before calling the read-only
 `read_care_circle`. See [recurring task deployment and optional Cron](RECURRING_TASKS.md#deployment-and-optional-unattended-generation).
 Independent completion, refresh without duplicates, and stopping while preserving

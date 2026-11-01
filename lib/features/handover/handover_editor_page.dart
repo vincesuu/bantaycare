@@ -6,6 +6,7 @@ import '../../app/design_tokens.dart';
 import '../../shared/formatters.dart';
 import '../../shared/state/care_state.dart';
 import '../../shared/widgets/care_components.dart';
+import '../../shared/widgets/care_field_hints.dart';
 import '../../shared/widgets/care_page.dart';
 import '../../shared/widgets/care_unavailable_page.dart';
 import '../../shared/widgets/session_storage_status.dart';
@@ -269,6 +270,8 @@ class _HandoverEditorPageState extends State<HandoverEditorPage> {
                     controller: _noteController,
                     decoration: const InputDecoration(
                       labelText: 'Handover note',
+                      hintMaxLines: 4,
+                      hintText: CareFieldHints.handoverNote,
                       alignLabelWithHint: true,
                     ),
                     textCapitalization: TextCapitalization.sentences,
@@ -287,12 +290,14 @@ class _HandoverEditorPageState extends State<HandoverEditorPage> {
                       initialValue: validRecipient ? _recipientId : null,
                       key: const ValueKey('handover-recipient'),
                       isExpanded: true,
+                      isDense: false,
+                      itemHeight: null,
                       decoration: InputDecoration(
-                        labelText: session.supportsHandoverDrafts
-                            ? 'Receiving caregiver (optional for drafts)'
-                            : 'Receiving caregiver',
+                        labelText: 'Receiving caregiver',
                         helperText: _recipientId != null && !validRecipient
-                            ? 'Saved recipient is unavailable. Choose a different current caregiver.'
+                            ? 'Saved recipient is unavailable. Choose another caregiver in this circle.'
+                            : session.supportsHandoverDrafts
+                            ? 'Optional for a draft. Required before sending.'
                             : null,
                       ),
                       hint: const Text('Choose a different caregiver'),

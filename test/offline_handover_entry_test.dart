@@ -198,7 +198,7 @@ void main() {
         .session;
     expect(session.isReadOnly, isTrue);
     expect(session.canEditHandoverDraft, isFalse);
-    expect(tester.widget<FilledButton>(find.byKey(_entry)).onPressed, isNull);
+    expect(find.byKey(_entry), findsNothing);
     expect(find.byKey(_note), findsNothing);
     expect(cache.drafts, isEmpty);
     cloud.readGate = null;

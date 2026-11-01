@@ -133,7 +133,7 @@ class _WeekStripState extends State<WeekStrip> {
             child: Row(
               children: [
                 for (var day = 0; day < 7; day++) ...[
-                  if (day > 0) const SizedBox(width: 4),
+                  if (day > 0) const SizedBox(width: 2),
                   Builder(
                     builder: (context) {
                       final date = DateTime(
@@ -152,11 +152,13 @@ class _WeekStripState extends State<WeekStrip> {
                         'Sun',
                       ];
                       return Semantics(
+                        button: true,
+                        onTap: () => onSelected(date),
                         selected: selected,
                         label:
                             '${weekdays[day]}, ${dateLabel(date)}${taskDates.contains(date) ? ', has activities' : ', no activities'}',
                         child: ExcludeSemantics(
-                          excluding: false,
+                          excluding: true,
                           child: SizedBox(
                             width: 48 * scale.clamp(1, 2),
                             child: Material(

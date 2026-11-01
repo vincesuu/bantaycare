@@ -8,7 +8,7 @@ import '../../shared/widgets/care_components.dart';
 import '../../shared/widgets/care_page.dart';
 import 'handover_detail_page.dart';
 import 'handover_editor_page.dart';
-import 'widgets/handover_record_summary.dart';
+import 'widgets/handover_summary_card.dart';
 import 'widgets/handover_history_tile.dart';
 
 enum _HistoryFilter { all, received, sent }
@@ -94,7 +94,13 @@ class _HandoverPageState extends State<HandoverPage> {
         final time = second.writtenAt.compareTo(first.writtenAt);
         return time == 0 ? first.id.compareTo(second.id) : time;
       });
-    final awaiting = history.where(session.handoverNeedsReview).toList();
+    final awaiting = history
+        .where(
+          (record) =>
+              session.handoverNeedsReview(record) &&
+              record.incomingCaregiverId == session.activeCaregiver.id,
+        )
+        .toList();
     final featured = awaiting.isEmpty ? history.firstOrNull : awaiting.first;
     // History is always based on the complete membership-checked circle read.
     // Direction filters never use the awaiting queue or exclude terminal states.
@@ -119,26 +125,28 @@ class _HandoverPageState extends State<HandoverPage> {
         CarePageHeader(
           title: 'Handover',
           subtitle: 'Shared care for ${session.patient.name}',
-          action: FilledButton.icon(
-            key: const ValueKey('create-handover'),
-            // Local composition does not need a pending cloud refresh to finish.
-            // The draft permission still enforces caregiver membership/expiry;
-            // review and sending keep their separate online checks.
-            onPressed:
-                !session.canComposeHandover ||
-                    session.isSaving ||
-                    (session.isLoading && !session.canEditHandoverDraft)
-                ? null
-                : () => _create(context),
-            icon: const Icon(Icons.note_add_outlined),
-            label: Text(
-              session.handoverDraft == null
-                  ? session.supportsHandoverDrafts
-                        ? 'Write draft'
-                        : 'Create handover'
-                  : 'Continue draft',
-            ),
-          ),
+          action: session.isDemo || session.activeCaregiver.role == 'caregiver'
+              ? FilledButton.icon(
+                  key: const ValueKey('create-handover'),
+                  // Local composition does not need a pending cloud refresh to finish.
+                  // The draft permission still enforces caregiver membership/expiry;
+                  // review and sending keep their separate online checks.
+                  onPressed:
+                      !session.canComposeHandover ||
+                          session.isSaving ||
+                          (session.isLoading && !session.canEditHandoverDraft)
+                      ? null
+                      : () => _create(context),
+                  icon: const Icon(Icons.note_add_outlined),
+                  label: Text(
+                    session.handoverDraft == null
+                        ? session.supportsHandoverDrafts
+                              ? 'Write draft'
+                              : 'Create handover'
+                        : 'Continue draft',
+                  ),
+                )
+              : null,
         ),
         if (session.supportsHandoverDrafts &&
             session.handoverDraft != null) ...[
@@ -156,10 +164,14 @@ class _HandoverPageState extends State<HandoverPage> {
               'A previous send may have succeeded. Check history before retrying to avoid sending twice.',
             ),
         ],
-        if (!session.canSendHandover && !session.isReadOnly)
-          const Text(
-            'A caregiver account and another caregiver in this circle are needed to send a handover.',
+        if (!session.canSendHandover && !session.isReadOnly) ...[
+          const SizedBox(height: 12),
+          Text(
+            session.activeCaregiver.role == 'patient'
+                ? 'View care notes shared by your caregivers. Acknowledgment is handled by the selected recipient.'
+                : 'Invite another caregiver from Care Circle before sending a handover.',
           ),
+        ],
         const SizedBox(height: CareTokens.small),
         Align(
           alignment: Alignment.centerLeft,
@@ -182,24 +194,41 @@ class _HandoverPageState extends State<HandoverPage> {
             title: 'No handovers yet',
             message: 'Handovers need two caregivers in the circle. A caregiver can send a note and pending-task snapshot to another caregiver.',
           ),
-        if (awaiting.isEmpty && featured != null) ...[
-          CareEmptyState(
-            title: history.every((h) => h.acknowledgment != null)
-                ? 'All handovers acknowledged'
-                : 'No handovers awaiting review',
-            message: 'No handovers can currently be reviewed. Check history for acknowledged, canceled, or unavailable-recipient records. Tasks keep their own status.',
+        if (awaiting.isEmpty &&
+            featured != null &&
+            (session.isDemo ||
+                session.activeCaregiver.role == 'caregiver')) ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.check_circle_outline,
+                size: 20,
+                color: CareTokens.teal,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  history.every((h) => h.acknowledgment != null)
+                      ? 'All handovers acknowledged'
+                      : 'No handovers awaiting your review',
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: CareTokens.muted),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: CareTokens.medium),
         ],
         if (featured != null)
-          HandoverRecordSummary(
+          HandoverSummaryCard(
             session: session,
             handover: featured,
             onOpen: () => _open(context, featured),
           ),
         if (awaiting.length > 1) ...[
           const SizedBox(height: CareTokens.large),
-          const CareHeading('Also awaiting a review'),
+          const CareHeading('Also for your review'),
           const SizedBox(height: CareTokens.medium),
           for (final record in awaiting.skip(1)) ...[
             HandoverHistoryTile(
@@ -215,7 +244,7 @@ class _HandoverPageState extends State<HandoverPage> {
         CareHeading(
           key: _historySection,
           'Handover history',
-          subtitle: 'All statuses, including acknowledged and canceled handovers. Newest first. Tap an entry for details.',
+          subtitle: 'Sent and received · all statuses, newest first.',
         ),
         const SizedBox(height: CareTokens.small),
         Wrap(

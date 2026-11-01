@@ -149,10 +149,7 @@ void main() {
         expect(_cancel, findsNothing);
         expect(repository.cancellationCalls, 0);
         final acknowledge = find.byKey(const ValueKey('acknowledge-handover'));
-        expect(
-          tester.widget<FilledButton>(acknowledge).onPressed != null,
-          id == _recipient,
-        );
+        expect(acknowledge, id == _recipient ? findsOneWidget : findsNothing);
       },
     );
   }

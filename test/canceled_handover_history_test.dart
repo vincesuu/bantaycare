@@ -106,11 +106,15 @@ void main() {
       expect(recipientSession.handoverById('to-cancel').isCanceled, isTrue);
       expect(recipientSession.canAcknowledge('to-cancel'), isFalse);
       expect(recipientSession.pendingTasks, hasLength(1));
-      expect(find.text('1 handover awaits acknowledgment.'), findsOneWidget);
+      expect(
+        find.text('Care notes and handover history, in one place.'),
+        findsOneWidget,
+      );
       await _tab(tester, 'Handover');
-      expect(find.text('Ready for review (1)'), findsOneWidget);
-      // The read has all records. History must be directly reachable even when
-      // the review queue contains a long, unrelated awaiting note.
+      expect(find.textContaining('Ready for review'), findsNothing);
+      expect(find.text('No handovers awaiting your review'), findsOneWidget);
+      // Another caregiver's awaiting note stays in history without becoming
+      // this recipient's review count. Canceled received history stays reachable.
       expect(_canceledEntry, findsOneWidget);
       expect(_history.hitTestable(), findsOneWidget);
       await tester.tap(_history);
@@ -269,7 +273,7 @@ void main() {
         tester,
         find.descendant(
           of: _canceledEntry,
-          matching: find.text('View details'),
+          matching: find.text('View handover'),
         ),
       );
       expect(find.text('Canceled'), findsOneWidget);

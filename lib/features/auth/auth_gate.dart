@@ -9,6 +9,7 @@ import '../../shared/data/offline_care_cache.dart';
 import '../../shared/data/encrypted_care_cache.dart';
 import '../../shared/data/supabase_care_repository.dart';
 import '../../shared/widgets/care_page.dart';
+import '../../shared/widgets/care_components.dart';
 import '../care_circle/account_circles_page.dart';
 import 'auth_controller.dart';
 import 'auth_page.dart';
@@ -246,7 +247,9 @@ class _AuthGateState extends State<AuthGate> {
     }
     if (controller == null) {
       return const Scaffold(
-        body: SafeArea(child: Center(child: Text('Connecting securely…'))),
+        body: SafeArea(
+          child: CarePage(children: [CareLoading('Connecting securely…')]),
+        ),
       );
     }
     return ListenableBuilder(
@@ -258,7 +261,9 @@ class _AuthGateState extends State<AuthGate> {
           scope = 'restoring';
           page = const Scaffold(
             body: SafeArea(
-              child: Center(child: Text('Restoring your session…')),
+              child: CarePage(
+                children: [CareLoading('Restoring your session…')],
+              ),
             ),
           );
         } else if (controller.restorationFailed) {

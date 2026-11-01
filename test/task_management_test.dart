@@ -119,14 +119,14 @@ void main() {
     expect(
       find.descendant(
         of: _taskCard('Read together'),
-        matching: find.text('11:30 AM'),
+        matching: find.text('11:30'),
       ),
       findsOneWidget,
     );
     expect(
       find.descendant(
         of: _taskCard('Read together'),
-        matching: find.text('Assigned to Ana Santos'),
+        matching: find.text('Ana Santos'),
       ),
       findsOneWidget,
     );
@@ -173,7 +173,7 @@ void main() {
 
     expect(find.text('Offer a drink'), findsNothing);
     expect(find.text('Offer warm tea'), findsOneWidget);
-    expect(find.text('9:05 AM'), findsOneWidget);
+    expect(find.text('9:05'), findsOneWidget);
     await _tap(tester, find.byKey(const ValueKey('details-drink')));
     expect(find.text('Ask about preference.'), findsOneWidget);
     expect(find.text('12 Oct 2026, 9:05 AM'), findsOneWidget);
@@ -243,7 +243,7 @@ void main() {
       expect(
         find.descendant(
           of: _taskCard('Read together'),
-          matching: find.text('Assigned to Ana Santos'),
+          matching: find.text('Ana Santos'),
         ),
         findsOneWidget,
       );
@@ -260,7 +260,7 @@ void main() {
       await _openTab(tester, 'Handover');
       expect(find.text('Pending tasks (3)'), findsOneWidget);
       expect(find.text('Read together'), findsNothing);
-      expect(find.text('Awaiting acknowledgment'), findsOneWidget);
+      expect(find.text('Awaiting acknowledgment'), findsWidgets);
       await _openTab(tester, 'Today');
       expect(
         find.text('Completed by Marco Reyes\n11 Oct 2026, 11:15 AM'),

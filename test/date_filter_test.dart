@@ -198,6 +198,6 @@ void main() {
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
       1,
     );
-    expect(find.text('Awaiting acknowledgment'), findsOneWidget);
+    expect(find.text('Awaiting acknowledgment'), findsWidgets);
   });
 }

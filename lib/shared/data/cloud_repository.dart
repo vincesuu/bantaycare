@@ -1,5 +1,6 @@
 import '../models/care_models.dart';
 import '../models/task_recurrence.dart';
+import '../models/circle_tools.dart';
 
 class CloudRuleFailure implements Exception {
   const CloudRuleFailure(this.message);
@@ -36,12 +37,14 @@ class CircleData {
     required this.handovers,
     this.identities = const [],
     this.recurrences = const [],
+    this.contacts = const [],
   });
   final Patient patient;
   final List<Caregiver> members;
   final List<CareTask> tasks;
   final List<TaskRecurrence> recurrences;
   final List<Handover> handovers;
+  final List<EmergencyContact> contacts;
 
   /// Minimal circle-scoped display identities, including former members.
   final List<Caregiver> identities;

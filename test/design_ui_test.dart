@@ -112,6 +112,11 @@ void main() {
       await _start(tester, repository);
       await _tab(tester, 'Handover');
       expect(find.text('Ready for review (1)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('acknowledge-handover')), findsNothing);
+      await _tap(
+        tester,
+        find.byKey(const ValueKey('open-handover-handover-demo')),
+      );
       expect(find.text('From Ana Santos to Marco Reyes'), findsOneWidget);
       expect(
         tester
@@ -122,6 +127,7 @@ void main() {
         isNotNull,
       );
       await _tap(tester, find.byKey(const ValueKey('acknowledge-handover')));
+      await _tap(tester, find.byTooltip('Back'));
       expect(find.text('All handovers acknowledged'), findsOneWidget);
       expect(
         (await repository.load())!.tasks.where((task) => !task.isComplete),

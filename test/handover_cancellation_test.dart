@@ -268,7 +268,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('1 handover awaits acknowledgment.'), findsOneWidget);
+      expect(
+        find.text('1 handover awaits your acknowledgment.'),
+        findsOneWidget,
+      );
       await _tap(
         tester,
         find.descendant(
@@ -315,7 +318,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('0 handovers await acknowledgment.'), findsOneWidget);
+    expect(
+      find.text('Care notes and handover history, in one place.'),
+      findsOneWidget,
+    );
     await _tap(
       tester,
       find.descendant(
@@ -323,7 +329,7 @@ void main() {
         matching: find.text('Handover'),
       ),
     );
-    expect(find.text('No handovers awaiting review'), findsOneWidget);
+    expect(find.text('No handovers awaiting your review'), findsOneWidget);
     expect(find.text('All handovers acknowledged'), findsNothing);
     expect(find.textContaining('Ready for review'), findsNothing);
   });

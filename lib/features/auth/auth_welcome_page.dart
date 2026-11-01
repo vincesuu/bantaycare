@@ -34,10 +34,10 @@ class AuthWelcomePage extends StatelessWidget {
                     left: 0,
                     right: 0,
                     height: constraints.maxHeight,
-                    child: const Stack(
+                    child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        AuthHeroPhoto(),
+                        const AuthHeroPhoto(),
                         DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
@@ -49,7 +49,11 @@ class AuthWelcomePage extends StatelessWidget {
                                 Color(0xF5064F46),
                                 CareTokens.teal,
                               ],
-                              stops: [0, .3, .57, 1],
+                              // On a short landscape viewport, keep the fade
+                              // below the faces rather than darkening them.
+                              stops: constraints.maxHeight < 500
+                                  ? const [0, .6, .83, 1]
+                                  : const [0, .3, .57, 1],
                             ),
                           ),
                         ),

@@ -321,7 +321,13 @@ void main() {
     'Today navigation labels occurrences and confirms stopping by title',
     (tester) async {
       await show(tester, CareShell(session: session));
-      expect(find.text('Recurring'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: key('details-next'),
+          matching: find.text('Recurring'),
+        ),
+        findsOneWidget,
+      );
       await tap(tester, key('view-recurring-tasks'));
       expect(find.text('Daily · 09:00 · Asia/Manila'), findsOneWidget);
       await tap(tester, key('stop-recurrence-rule'));

@@ -6,6 +6,7 @@ import '../../shared/data/cloud_repository.dart';
 import '../../shared/data/offline_care_cache.dart';
 import '../../shared/state/cloud_care_session.dart';
 import '../../shared/widgets/care_page.dart';
+import '../../shared/widgets/care_components.dart';
 import '../today/task_detail_page.dart';
 import 'reminder_models.dart';
 
@@ -87,15 +88,16 @@ class _ReminderTaskPageState extends State<ReminderTaskPage> {
       body: SafeArea(
         child: CarePage(
           children: [
-            Text(
-              _checking
-                  ? 'Checking your account and care-circle access…'
-                  : !widget.isCurrentAccount()
-                  ? 'This reminder is unavailable for the current account.'
-                  : _session.isOffline
-                  ? 'Internet is required to check this reminder before opening its task. Your other offline care views remain available.'
-                  : _session.loadError ?? 'This task reminder is unavailable. Check your care circles.',
-            ),
+            if (_checking)
+              const CareLoading('Checking your account and care-circle access…')
+            else
+              Text(
+                !widget.isCurrentAccount()
+                    ? 'This reminder is unavailable for the current account.'
+                    : _session.isOffline
+                    ? 'Internet is required to check this reminder before opening its task. Your other offline care views remain available.'
+                    : _session.loadError ?? 'This task reminder is unavailable. Check your care circles.',
+              ),
             if (!_checking && widget.isCurrentAccount())
               FilledButton(
                 onPressed: _check,

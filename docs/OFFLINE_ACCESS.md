@@ -1,5 +1,15 @@
 # Read-only mobile offline access
 
+
+The new [circle-tools batch](CIRCLE_TOOLS.md) caches emergency contacts inside
+this same encrypted, user/circle-scoped store and 24-hour allowance. Missing
+contact fields in old cache documents are compatible; the legacy demo remains
+isolated. Contact management, profile/summary changes and report preview/export
+require online authorization. Activity history is online-only. Valid offline
+contacts can open the system dialer without any automatic emergency alert.
+PDF exports/native share copies are outside this encrypted cache and cannot be
+recalled or promised erased by logout/account deletion.
+
 Android and iOS can display the last successfully fetched care-circle data for
 **less than 24 hours after online membership verification**. The existing
 Supabase session must still identify the user. Initial login, joining/creating a

@@ -1,6 +1,7 @@
 import '../models/care_models.dart';
 import '../models/task_recurrence.dart';
 import '../models/handover_draft.dart';
+import '../models/circle_tools.dart';
 import 'cloud_repository.dart';
 
 class CachedCircle {
@@ -37,6 +38,7 @@ class CachedCircle {
     'identities': data.identities.map(_identity).toList(),
     'tasks': data.tasks.map(_task).toList(),
     'recurrences': data.recurrences.map((r) => r.toJson()).toList(),
+    'contacts': data.contacts.map((c) => c.toJson()).toList(),
     'handovers': [
       for (final h in data.handovers)
         {
@@ -72,6 +74,10 @@ class CachedCircle {
       circleId: json['circleId'],
       verifiedAt: DateTime.parse(json['verifiedAt']),
       data: CircleData(
+        contacts: [
+          for (final c in json['contacts'] as List? ?? [])
+            EmergencyContact.fromJson(Map<String, dynamic>.from(c)),
+        ],
         patient: Patient(id: p['id'], name: p['name'], about: p['about']),
         members: identities('members'),
         identities: identities('identities'),

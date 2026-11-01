@@ -12,6 +12,7 @@ import 'package:bantaycare/shared/data/connection_failure.dart';
 import 'package:bantaycare/shared/data/offline_care_cache.dart';
 import 'package:bantaycare/shared/state/cloud_care_session.dart';
 import 'package:flutter/material.dart';
+import 'package:bantaycare/shared/widgets/care_components.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
@@ -88,13 +89,13 @@ void main() {
       await t.pumpAndSettle();
       final setting = find.byKey(const ValueKey('delete-account-setting'));
       await t.ensureVisible(setting);
-      expect(t.widget<TextButton>(setting).onPressed, isNull);
+      expect(t.widget<CareActionRow>(setting).onTap, isNull);
       cloud.offline = false;
       auth.failure = null;
       await t.tap(find.byTooltip('Refresh care data'));
       await t.pumpAndSettle();
       await t.ensureVisible(setting);
-      expect(t.widget<TextButton>(setting).onPressed, isNotNull);
+      expect(t.widget<CareActionRow>(setting).onTap, isNotNull);
       await t.tap(setting);
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('deletion-password')), findsOneWidget);

@@ -28,6 +28,7 @@ class HandoverRecordSummary extends StatelessWidget {
         handover.isAwaiting &&
         !session.isCircleMember(handover.incomingCaregiverId);
     return CarePanel(
+      glass: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -66,7 +67,10 @@ class HandoverRecordSummary extends StatelessWidget {
                 : acknowledgment == null
                 ? 'Awaiting acknowledgment'
                 : 'Handover acknowledged',
-            style: Theme.of(context).textTheme.titleLarge,
+            // Long status words stay readable at large text sizes; the page and
+            // note section retain the editorial serif hierarchy.
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           Row(
@@ -147,14 +151,16 @@ class HandoverRecordSummary extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
-            FilledButton.icon(
-              key: const ValueKey('acknowledge-handover'),
-              onPressed: canAcknowledge
-                  ? () => session.recordAcknowledgment(handover.id)
-                  : null,
-              icon: const Icon(Icons.fact_check_outlined, size: 20),
-              label: const Text('Acknowledge handover'),
-            ),
+            if (session.isDemo ||
+                handover.incomingCaregiverId == session.activeCaregiver.id)
+              FilledButton.icon(
+                key: const ValueKey('acknowledge-handover'),
+                onPressed: canAcknowledge
+                    ? () => session.recordAcknowledgment(handover.id)
+                    : null,
+                icon: const Icon(Icons.fact_check_outlined, size: 20),
+                label: const Text('Acknowledge handover'),
+              ),
             if (!canAcknowledge) ...[
               const SizedBox(height: 8),
               Text(

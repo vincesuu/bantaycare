@@ -6,6 +6,7 @@ import 'app_theme.dart';
 import 'care_shell.dart';
 import 'design_tokens.dart';
 import 'supabase_config.dart';
+import '../shared/widgets/care_transparency.dart';
 import '../features/auth/auth_gate.dart';
 import '../features/auth/auth_repository.dart';
 import '../features/reminders/reminder_repository.dart';
@@ -42,9 +43,11 @@ class BantayCareApp extends StatelessWidget {
       title: 'BantayCare',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      builder: (context, child) => CareMotion.reduced(context)
-          ? Theme(data: AppTheme.light(reducedMotion: true), child: child!)
-          : child!,
+      builder: (context, child) => CareTransparencyObserver(
+        child: CareMotion.reduced(context)
+            ? Theme(data: AppTheme.light(reducedMotion: true), child: child!)
+            : child!,
+      ),
       home: repository != null
           ? CareShell(clock: clock, repository: repository)
           : AuthGate(

@@ -1,6 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import '../../app/app_images.dart';
 import '../../app/design_tokens.dart';
 import '../../shared/state/care_state.dart';
 import '../../shared/widgets/care_photo.dart';
@@ -21,11 +22,27 @@ class WelcomePage extends StatelessWidget {
             child: SizedBox(
               width: constraints.maxWidth,
               height: constraints.maxHeight * .56,
-              child: const Stack(
+              child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  CarePhoto(alignment: Alignment(-.25, -.8)),
-                  DecoratedBox(
+                  Padding(
+                    // Reserve the existing logo's area without moving the logo
+                    // or changing this hero frame's height.
+                    padding: EdgeInsets.only(
+                      top: math.min(
+                        constraints.maxHeight * .56 * .6,
+                        MediaQuery.paddingOf(context).top +
+                            28 +
+                            math.max(
+                              24,
+                              MediaQuery.textScalerOf(context).scale(18) * 1.2,
+                            ) +
+                            28,
+                      ),
+                    ),
+                    child: const CarePhoto(alignment: Alignment(-.25, 1)),
+                  ),
+                  const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
@@ -161,16 +178,9 @@ class WelcomePage extends StatelessWidget {
                                 : 'Get started',
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Stock photo: ${AppImages.caregivingPhotoCredit}\nPeople pictured are not the fictional demo profiles.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            height: 1.4,
-                          ),
-                        ),
+                        // Keep the existing footer's breathing room so reset
+                        // feedback cannot cover the primary action.
+                        const SizedBox(height: 48),
                       ],
                     ),
                   ),

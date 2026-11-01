@@ -5,7 +5,7 @@ import 'design_tokens.dart';
 abstract final class AppTheme {
   static ThemeData light({bool reducedMotion = false}) {
     final colors = ColorScheme.fromSeed(seedColor: CareTokens.teal).copyWith(
-      primary: CareTokens.teal,
+      primary: CareTokens.deepTeal,
       onPrimary: Colors.white,
       primaryContainer: CareTokens.mint,
       onPrimaryContainer: CareTokens.deepTeal,
@@ -37,8 +37,8 @@ abstract final class AppTheme {
       visualDensity: VisualDensity.standard,
       textTheme: base.textTheme.copyWith(
         headlineMedium: base.textTheme.headlineMedium?.copyWith(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
+          fontSize: 28,
+          fontWeight: FontWeight.w600,
           letterSpacing: -.5,
           height: 1.2,
         ),
@@ -48,8 +48,8 @@ abstract final class AppTheme {
           height: 1.25,
         ),
         titleLarge: base.textTheme.titleLarge?.copyWith(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
           height: 1.3,
         ),
         titleMedium: base.textTheme.titleMedium?.copyWith(
@@ -67,7 +67,7 @@ abstract final class AppTheme {
           height: 1.45,
         ),
         bodyMedium: base.textTheme.bodyMedium?.copyWith(
-          fontSize: 13,
+          fontSize: 14,
           height: 1.4,
         ),
         bodySmall: base.textTheme.bodySmall?.copyWith(
@@ -102,13 +102,22 @@ abstract final class AppTheme {
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        hintStyle: const TextStyle(color: CareTokens.muted),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: CareTokens.teal, width: 2),
+        ),
+        hintMaxLines: 2,
+        helperMaxLines: 5,
+        errorMaxLines: 5,
         filled: true,
         fillColor: Colors.white,
         contentPadding: const EdgeInsets.all(16),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: CareTokens.border),
+          borderSide: const BorderSide(color: CareTokens.inputBorder),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -141,16 +150,16 @@ abstract final class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: CareTokens.deepTeal,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor: Colors.white,
+        indicatorColor: CareTokens.mint,
         indicatorShape: const StadiumBorder(),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
             fontSize: 11,
-            color: Colors.white,
+            color: CareTokens.deepTeal,
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w700
                 : FontWeight.w500,
@@ -160,7 +169,7 @@ abstract final class AppTheme {
           (states) => IconThemeData(
             color: states.contains(WidgetState.selected)
                 ? CareTokens.teal
-                : Colors.white,
+                : CareTokens.muted,
             size: 22,
           ),
         ),

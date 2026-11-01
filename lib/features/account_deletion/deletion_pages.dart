@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../app/design_tokens.dart';
-
 import '../../shared/formatters.dart';
+import '../../shared/widgets/care_components.dart';
+import '../../shared/widgets/care_field_hints.dart';
 import '../../shared/widgets/care_page.dart';
 import '../auth/auth_controller.dart';
 import 'deletion_controller.dart';
 
 String deletionImpact(String? role) => role == 'patient'
-    ? 'Your owned circle is suspended immediately and caregivers lose access. Cancel within seven days to restore access for existing authorized members. After the deadline, permanent cleanup deletes your account and all owned-circle tasks, repeating schedules, handovers, snapshots, invitations and circle identities.'
-    : 'You immediately leave all care circles. Your unfinished tasks and repeating assignments become Needs assignment. Cancellation restores your account only; memberships and assignments are never restored automatically, so you need new invitations. Shared completed-task attribution, handover sender/recipient/action IDs, original task snapshots, notes and cancellation reasons remain. On final deletion, retained structured identity labels become Deleted caregiver. Free-text task titles, instructions, care notes and cancellation reasons are NOT anonymized automatically and may still identify you.';
+    ? 'Your owned circle is suspended immediately and caregivers lose access. Cancel within seven days to restore access for existing authorized members. After the deadline, permanent cleanup deletes your account and all owned-circle tasks, repeating schedules, handovers, snapshots, invitations, emergency contacts, care activity and circle identities.'
+    : 'You immediately leave all care circles. Your unfinished tasks and repeating assignments become Needs assignment. Cancellation restores your account only; memberships and assignments are never restored automatically, so you need new invitations. Shared completed-task attribution, handover sender/recipient/action IDs, original task snapshots, care activity, notes and cancellation reasons remain. On final deletion, retained structured identity labels become Deleted caregiver. Free-text task titles, instructions, care notes and cancellation reasons are NOT anonymized automatically and may still identify you.';
 
 class DeleteAccountPage extends StatefulWidget {
   const DeleteAccountPage({super.key, required this.deletion});
@@ -46,7 +47,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
             Text(deletionImpact(widget.deletion.status?.role)),
             const SizedBox(height: 16),
             const Text(
-              'Local care records, drafts and reminders are cleared on this device when you request deletion. Other disconnected devices cannot be cleared immediately; verified offline access can last until its existing 24-hour expiry.',
+              'Local care records, drafts and reminders are cleared on this device when you request deletion. Exported PDFs and copies in other apps are not cleared or recalled. Other disconnected devices cannot be cleared immediately; verified offline access can last until its existing 24-hour expiry.',
             ),
             const SizedBox(height: 12),
             const Text(
@@ -63,13 +64,19 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                     controller: _password,
                     enabled: !widget.deletion.busy,
                     obscureText: _hidden,
+                    keyboardType: TextInputType.visiblePassword,
+                    autofillHints: const [AutofillHints.password],
+                    textInputAction: TextInputAction.next,
                     autocorrect: false,
                     enableSuggestions: false,
                     decoration: InputDecoration(
                       labelText: 'Current password',
+                      hintText: CareFieldHints.currentPassword,
                       suffixIcon: IconButton(
                         tooltip: _hidden ? 'Show password' : 'Hide password',
-                        onPressed: () => setState(() => _hidden = !_hidden),
+                        onPressed: widget.deletion.busy
+                            ? null
+                            : () => setState(() => _hidden = !_hidden),
                         icon: Icon(
                           _hidden
                               ? Icons.visibility_outlined
@@ -85,10 +92,13 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                   TextFormField(
                     key: const ValueKey('deletion-confirmation'),
                     controller: _confirmation,
+                    textInputAction: TextInputAction.done,
+                    enableSuggestions: false,
                     enabled: !widget.deletion.busy,
                     autocorrect: false,
                     decoration: const InputDecoration(
                       labelText: 'Type DELETE to confirm',
+                      hintText: 'DELETE',
                     ),
                     validator: (value) =>
                         value != 'DELETE' ? 'Type DELETE exactly.' : null,
@@ -104,6 +114,11 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                       'I understand the impact on my account and shared care history.',
                     ),
                   ),
+                  if (widget.deletion.busy)
+                    const CareLoading('Requesting account deletion…'),
+                  if (widget.deletion.error != null)
+                    CareFeedback(widget.deletion.error!),
+                  const SizedBox(height: 12),
                   FilledButton(
                     key: const ValueKey('request-account-deletion'),
                     style: FilledButton.styleFrom(
@@ -209,21 +224,21 @@ class DeletionStatusPage extends StatelessWidget {
             ),
           if (deletion.error != null) ...[
             const SizedBox(height: 12),
-            Semantics(liveRegion: true, child: Text(deletion.error!)),
+            CareFeedback(deletion.error!),
           ],
           if (deletion.cleanupError != null) ...[
             const SizedBox(height: 12),
-            Semantics(liveRegion: true, child: Text(deletion.cleanupError!)),
+            CareFeedback(deletion.cleanupError!),
           ],
           if (auth.error != null) Text(auth.error!),
           const SizedBox(height: 16),
           if (deletion.busy || deletion.checking)
-            const LinearProgressIndicator(),
+            const CareLoading('Checking deletion status and local cleanup…'),
           OutlinedButton.icon(
             key: const ValueKey('refresh-deletion-status'),
             onPressed: deletion.busy ? null : deletion.refresh,
             icon: const Icon(Icons.refresh),
-            label: const Text('Refresh status and retry cleanup'),
+            label: const Text('Refresh status and retry local cleanup'),
           ),
           if (deletion.status?.canCancel == true)
             FilledButton(
