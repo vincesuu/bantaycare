@@ -13,6 +13,7 @@ import '../../shared/widgets/care_page.dart';
 import '../../shared/widgets/care_unavailable_page.dart';
 import '../../shared/widgets/session_storage_status.dart';
 import 'task_deleted_page.dart';
+import 'task_detail_page.dart';
 
 class TaskEditorPage extends StatefulWidget {
   const TaskEditorPage({
@@ -215,6 +216,12 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
       if (_isEditing &&
           !widget.session.tasks.any((t) => t.id == widget.task!.id)) {
         return TaskDeletedPage(session: widget.session);
+      }
+      if (_isEditing &&
+          widget.session.tasks.any(
+            (t) => t.id == widget.task!.id && t.isComplete,
+          )) {
+        return TaskDetailPage(session: widget.session, taskId: widget.task!.id);
       }
       return _buildForm(context);
     },

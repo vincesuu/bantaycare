@@ -19,6 +19,18 @@ blocks care routing when its RPC/setup is unavailable. Migration 007 was
 previously reported applied; 008 is now also reported applied. Do not reapply
 either migration to the existing project or duplicate its scheduled job.
 
+**2026-11-01 follow-up:** the user reports migration
+`20261101000900_account_status_guard.sql` applied successfully. This was not
+independently verified against the hosted database. It guards deletion-status
+reads for missing/detached identities, without
+changing deadlines, care data, worker functions or scheduling. Existing projects
+through 008 need only this reviewed new migration for the guard. The current
+project is reported through 009; do not reapply it or older files, redeploy
+unchanged functions, or duplicate the scheduler for this checkpoint. Hosted
+behavior, email callbacks, deletion/cancellation/finalization, device cleanup,
+physical-device and iOS checks remain **unverified**. See the
+[product review, exact deployment checks and manual walkthrough](PRODUCT_REVIEW.md).
+
 Create a new Supabase project. Enable Email authentication, **Confirm email**,
 and a minimum password length of **8** or stronger. Configure SMTP for real users;
 the default development email service has recipient restrictions/rate limits.
@@ -50,7 +62,8 @@ RLS, grant client table writes, or auto-admit accounts based on role/email domai
 
 For recurring tasks, **20261015000700_recurring_tasks.sql** was applied successfully,
 as reported by the user on **2026-10-15**. Do not reapply it to that project.
-New environments need migrations in filename order through 007. The client uses `sync_care_circle`,
+Recurrence requires migrations through 007; new environments running the current
+client need all versioned migrations through 009 in filename order. The client uses `sync_care_circle`,
 which generates bounded occurrences before calling the read-only
 `read_care_circle`. See [recurring task deployment and optional Cron](RECURRING_TASKS.md#deployment-and-optional-unattended-generation).
 Independent completion, refresh without duplicates, and stopping while preserving

@@ -14,6 +14,15 @@ class SupabaseCareRepository implements CloudRepository {
   final Future<void> Function()? onAccessDenied;
   static int _watchId = 0;
 
+  Future<void> _checkAccountStatus() async {
+    try {
+      await onAccessDenied?.call();
+    } catch (_) {
+      // A failed secondary status check must never turn confirmed denial into
+      // a transport failure that permits cached access.
+    }
+  }
+
   void _checkIdentity() {
     if (client.auth.currentUser?.id != userId) {
       throw const CloudAccessFailure(
@@ -31,10 +40,16 @@ class SupabaseCareRepository implements CloudRepository {
       return result;
     } on PostgrestException catch (error) {
       if (error.code == '42501') {
-        await onAccessDenied?.call();
+        await _checkAccountStatus();
         throw CloudAccessFailure(error.message);
       }
-      if (error.code == 'PGRST116') await onAccessDenied?.call();
+      if (error.code == 'PGRST116') {
+        await _checkAccountStatus();
+        throw const CloudAccessFailure(
+          'Your account profile is unavailable. Sign out and sign in online again.',
+          authentication: true,
+        );
+      }
       if ([
         'PGRST301',
         'PGRST302',

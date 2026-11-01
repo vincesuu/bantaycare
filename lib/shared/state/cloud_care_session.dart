@@ -67,7 +67,7 @@ class CloudCareSession extends CareState {
   @override
   bool get isLoaded =>
       _data != null &&
-      (!_offline ||
+      ((!_offline && !_verificationPending) ||
           (_lastSyncedAt != null &&
               _clock().toUtc().difference(_lastSyncedAt!.toUtc()) >=
                   Duration.zero &&
@@ -368,7 +368,10 @@ class CloudCareSession extends CareState {
         onConnection: (connection) {
           if (!active()) return;
           _disconnected = connection == CircleConnection.disconnected;
-          if (_disconnected) _verificationPending = true;
+          if (_disconnected) {
+            _verificationPending = true;
+            if (cache.supported && _lastSyncedAt != null) _armAccessExpiry();
+          }
           _realtimeError = _disconnected
               ? 'Live updates are disconnected. Use Refresh care data to check for changes or retry the connection.'
               : null;
@@ -414,6 +417,33 @@ class CloudCareSession extends CareState {
 
   @override
   Future<void> load() => _refresh(manual: true);
+
+  /// A foreground return must verify membership before enabling shared writes.
+  void reverify() {
+    if (_disposed) return;
+    _verificationPending = true;
+    _notify();
+    _requestRefresh(manual: true);
+  }
+
+  void _armAccessExpiry() {
+    _expiryTimer?.cancel();
+    if (_lastSyncedAt == null) return;
+    final remaining = _lastSyncedAt!
+        .toUtc()
+        .add(CachedCircle.lifetime)
+        .difference(_clock().toUtc());
+    _expiryTimer = Timer(remaining.isNegative ? Duration.zero : remaining, () {
+      if (_disposed) return;
+      _verificationPending = true;
+      _data = null;
+      _drafts.invalidate();
+      _reconnectTimer?.cancel();
+      _loadError = 'Offline access expired after 24 hours. Connect to the internet to verify membership and sync again.';
+      if (!_offline) _requestRefresh();
+      _notify();
+    });
+  }
 
   Future<void> _purgeCache({required bool authentication}) async {
     try {
@@ -480,21 +510,7 @@ class CloudCareSession extends CareState {
           _lastSyncedAt = saved.verifiedAt;
           _offline = true;
           _loadError = null;
-          _expiryTimer = Timer(
-            saved.verifiedAt
-                .toUtc()
-                .add(CachedCircle.lifetime)
-                .difference(_clock().toUtc()),
-            () {
-              if (!_disposed && _offline) {
-                _data = null;
-                _drafts.invalidate();
-                _loadError = 'Offline access expired after 24 hours. Connect to the internet to verify membership and sync again.';
-                _reconnectTimer?.cancel();
-                _notify();
-              }
-            },
-          );
+          _armAccessExpiry();
           _reconnectTimer = Timer.periodic(
             const Duration(seconds: 30),
             (_) => _requestRefresh(),

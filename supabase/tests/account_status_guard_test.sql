@@ -1,0 +1,56 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path=public,extensions;
+select no_plan();
+insert into auth.users(id,raw_user_meta_data) values
+ ('c9000000-0000-0000-0000-000000000001','{"display_name":"Status patient","role":"patient"}'),
+ ('c9000000-0000-0000-0000-000000000002','{"display_name":"Status caregiver","role":"caregiver"}'),
+ ('c9000000-0000-0000-0000-000000000003','{"display_name":"Missing profile","role":"caregiver"}'),
+ ('c9000000-0000-0000-0000-000000000004','{"display_name":"Pending caregiver","role":"caregiver"}');
+select set_config('request.jwt.claim.sub','c9000000-0000-0000-0000-000000000001',true);
+create temp table status_circle as select public.create_care_circle('Preserved summary') as id;
+insert into public.memberships(circle_id,user_id) select id,'c9000000-0000-0000-0000-000000000002' from status_circle;
+insert into public.memberships(circle_id,user_id) select id,'c9000000-0000-0000-0000-000000000004' from status_circle;
+grant select on status_circle to authenticated;
+set local role authenticated;
+select is(public.get_account_deletion_status()->>'status','active','live patient status remains active');
+select is(public.get_account_deletion_status()->>'role','patient','role comes from server profile');
+select is((select count(*)::int from public.memberships),3,'active owner still reads current circle members');
+reset role;
+select public.request_account_deletion('c9000000-0000-0000-0000-000000000002');
+select set_config('request.jwt.claim.sub','c9000000-0000-0000-0000-000000000002',true);
+set local role authenticated;
+select is(public.get_account_deletion_status()->>'status','pending','pending status is available to its owner');
+select is(public.cancel_account_deletion()->>'status','canceled','eligible cancellation remains available');
+select is(public.get_account_deletion_status()->>'status','canceled','canceled live account status is available');
+select is((select count(*)::int from public.memberships),0,'cancellation does not restore caregiver membership');
+reset role;
+delete from auth.users where id='c9000000-0000-0000-0000-000000000002';
+set local role authenticated;
+select throws_ok($$select public.get_account_deletion_status()$$,'42501',null,'detached canceled profile cannot restore stale-JWT care routing');
+select is((select count(*)::int from public.care_circles),0,'detached profile has no circle access');
+reset role;
+delete from public.profiles where id='c9000000-0000-0000-0000-000000000003';
+select set_config('request.jwt.claim.sub','c9000000-0000-0000-0000-000000000003',true);
+set local role authenticated;
+select throws_ok($$select public.get_account_deletion_status()$$,'42501',null,'missing profile cannot receive active status');
+select throws_ok($$select public.create_care_circle('')$$,'42501',null,'missing profile cannot use normal commands');
+reset role;
+select public.request_account_deletion('c9000000-0000-0000-0000-000000000004');
+delete from auth.users where id='c9000000-0000-0000-0000-000000000004';
+select set_config('request.jwt.claim.sub','c9000000-0000-0000-0000-000000000004',true);
+set local role authenticated;
+select is(public.get_account_deletion_status()->>'status','pending','detached pending job still reports actual pending state');
+select throws_ok($$select public.cancel_account_deletion()$$,'42501',null,'Auth disappearance is never reported as successful cancellation');
+select is((select count(*)::int from public.account_status_updates),1,'status signals remain scoped to the current user');
+reset role;
+select set_config('request.jwt.claim.sub','c9000000-0000-0000-0000-000000000001',true);
+set local role authenticated;
+select is((select count(*)::int from public.memberships),1,'other account and patient circle remain intact');
+select is((select about from public.care_circles),'Preserved summary','shared care contents are unchanged');
+reset role;
+set local role anon;
+select throws_ok($$select public.get_account_deletion_status()$$,'42501',null,'anonymous users cannot inspect status');
+reset role;
+select * from finish();
+rollback;

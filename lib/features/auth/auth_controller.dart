@@ -72,17 +72,18 @@ class AuthController extends ChangeNotifier {
         // The SDK's persisted-session announcement does not supersede the
         // online validation in progress. Its 401 must still clear cached care.
         if (!notice.initial || !restoring) _generation++;
+        final sameAccount = identity?.id == notice.identity?.id;
         unawaited(_useIdentity(notice.identity));
-        recovery = notice.identity != null && (notice.recovery || recovery);
+        recovery =
+            notice.identity != null &&
+            (notice.recovery || (sameAccount && recovery));
         if (notice.identity == null) recovery = false;
         error = null;
         _notify();
       },
       onError: (Object issue) {
         error = authError(issue);
-        if (issue is AuthException &&
-            !isConnectionFailure(issue) &&
-            ['400', '401', '403'].contains(issue.statusCode)) {
+        if (issue is AuthException && invalidatesAuthSession(issue)) {
           _generation++;
           unawaited(_useIdentity(null));
         }
@@ -121,9 +122,7 @@ class AuthController extends ChangeNotifier {
         }
         identity = null;
         restorationFailed = true;
-        if (!isConnectionFailure(issue) &&
-            issue is AuthException &&
-            ['400', '401', '403'].contains(issue.statusCode)) {
+        if (issue is AuthException && invalidatesAuthSession(issue)) {
           await _useIdentity(null);
         }
         error = isConnectionFailure(issue)

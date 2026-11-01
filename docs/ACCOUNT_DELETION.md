@@ -11,6 +11,16 @@ cancellation, actual Auth deletion, device cleanup, physical-device and iOS
 testing have not been verified. No migration, function deployment, scheduler
 change or account deletion was performed while saving this checkpoint.
 
+The **2026-11-01** [product flow review](PRODUCT_REVIEW.md) adds client status
+revision guards and confirmed-denial cleanup, plus new migration
+`20261101000900_account_status_guard.sql`. It rejects missing/detached identities
+that would otherwise receive active/canceled status. **The user reports 009
+applied successfully on 2026-11-01.** The agent did not apply or independently
+inspect the hosted migration. Do not reapply 008/009 or redeploy the unchanged
+Edge Functions for this checkpoint. Hosted behavior, email callbacks,
+deletion/cancellation/finalization and device cleanup remain **unverified**, as
+do physical-device and iOS checks. See the review for setup and acceptance checks.
+
 ## User flow and seven-day period
 
 Signed-in patients/caregivers open **Care Circle → Delete account**, or the same
@@ -242,14 +252,16 @@ where jobname='bantaycare-finalize-accounts';
 
 ## Automated and unverified checks
 
-Passed locally: Dart formatting (107 files unchanged), `flutter analyze` with no
-issues, **332 Flutter tests** including **19 deletion regressions**, **319 pgTAP
-assertions plus 42 upgrade checks** including **73 deletion assertions and 7
-deletion upgrade checks**, and **11 Node server orchestration tests**. The full
+Passed locally on 2026-11-01: Dart formatting (108 files unchanged), `flutter analyze` with no
+issues, **347 Flutter tests** including **22 deletion regressions**, **336 pgTAP
+assertions plus 47 upgrade checks** including **73 deletion assertions, 17 status
+assertions, 7 deletion upgrade checks and 5 status upgrade checks**, and **11 Node server orchestration tests**. The full
 suite includes the existing offline, draft, reminder and recurrence workflows.
-Deno is not installed in this Windows workspace, so the Edge Function adapters
-were not type-checked or run in the Deno/Supabase runtime. Android/iOS builds and
-physical-device checks were not run for this change.
+Both Edge Functions pass Deno type checks. **4 Deno HTTP adapter tests pass** with
+the real entry modules and Supabase SDK, isolated HTTP fixtures and no network
+permission; test formatting/lint also pass. These do not run deployed functions.
+See the current Android build result in the README; iOS builds and
+physical-device checks remain unperformed.
 
 Flutter tests exercise role-specific routing/validation, status-only navigation,
 online cancellation, failed/uncertain responses, offline restart markers,
@@ -270,7 +282,7 @@ On a Deno-enabled machine also run `deno check` on both `index.ts` functions.
 PGlite uses an Auth stub and one database connection; it is not hosted Supabase
 Auth/PostgREST or simultaneous transactions. Node overlapping-worker tests use
 fakes. The user-reported deployment and empty-batch scheduler check above do not
-verify end-to-end deletion. Deno type-checking, live deletion requests,
+verify end-to-end deletion. Live deletion requests,
 cancellation, actual Auth deletion, device cleanup, concurrent hosted requests,
 two-device Realtime delivery, JWT expiry/refresh, physical-device and iOS checks
 remain **unverified**. Do not

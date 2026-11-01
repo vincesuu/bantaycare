@@ -186,4 +186,11 @@ reconnect sync, and draft editing/restoration/manual sending after reconnect:
    backup/restore/device transfer, iOS provisioning, screen readers, large text,
    and keyboards. Verify failed/uncertain writes never produce success or replay.
 
-Database tests are not rerun for this client-only change; no SQL objects changed.
+The 2026-11-01 [product review](PRODUCT_REVIEW.md) reran the database/upgrade suites
+and adds a separately deployed account-status guard in migration 009. It also
+guards disconnected in-memory views at the original verification expiry and
+rechecks foreground access before enabling shared writes. This does not extend
+the offline allowance or add offline writes; valid private drafts remain editable.
+The user reports 009 applied successfully on 2026-11-01. Hosted behavior and
+native/device cleanup remain unverified; the migration report does not verify
+email callbacks, deletion/cancellation/finalization, physical devices or iOS.

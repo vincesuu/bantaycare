@@ -38,7 +38,8 @@ class AccountCirclesPage extends StatefulWidget {
   State<AccountCirclesPage> createState() => _AccountCirclesPageState();
 }
 
-class _AccountCirclesPageState extends State<AccountCirclesPage> {
+class _AccountCirclesPageState extends State<AccountCirclesPage>
+    with WidgetsBindingObserver {
   AccountProfile? _profile;
   List<CircleSummary> _circles = [];
   String? _selected;
@@ -58,8 +59,19 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.reminders?.addListener(_checkCircleAccess);
     unawaited(_load());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    if (_session != null) {
+      _session!.reverify();
+    } else {
+      unawaited(_load());
+    }
   }
 
   void _checkCircleAccess() {
@@ -281,6 +293,7 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.reminders?.removeListener(_checkCircleAccess);
     _offlineExpiryTimer?.cancel();
     _session?.dispose();
@@ -332,6 +345,7 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
                 accountActions: ListenableBuilder(
                   listenable: Listenable.merge([
                     widget.controller,
+                    session,
                     if (widget.reminders != null) widget.reminders!,
                   ]),
                   builder: (context, _) => Column(
@@ -354,7 +368,7 @@ class _AccountCirclesPageState extends State<AccountCirclesPage> {
                       if (widget.deletion?.supported == true)
                         TextButton.icon(
                           key: const ValueKey('delete-account-setting'),
-                          onPressed: _offlineAccount || session.isReadOnly
+                          onPressed: session.isReadOnly || !session.isLoaded
                               ? null
                               : () => Navigator.of(context).push<void>(
                                   MaterialPageRoute(

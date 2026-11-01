@@ -35,6 +35,8 @@ class DeletionController extends ChangeNotifier with WidgetsBindingObserver {
   StreamSubscription<bool?>? _watch;
   Timer? _poll;
   Future<void>? _refresh;
+  int _statusRevision = 0;
+  bool _refreshAgain = false;
   bool get supported => repository.supported;
   bool get restricted =>
       userId != null &&
@@ -62,6 +64,9 @@ class DeletionController extends ChangeNotifier with WidgetsBindingObserver {
     error = cleanupError = null;
     _blocked = false;
     _refresh = null;
+    _statusRevision++;
+    _refreshAgain = false;
+    busy = checking = false;
     unawaited(_watch?.cancel());
     _poll?.cancel();
     _notify();
@@ -77,6 +82,8 @@ class DeletionController extends ChangeNotifier with WidgetsBindingObserver {
         .listen(
           (restricted) {
             if (!_current(epoch, user)) return;
+            _statusRevision++;
+            _refreshAgain = true;
             if (restricted == true) {
               _blocked = true;
               _notify();
@@ -116,18 +123,28 @@ class DeletionController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> refresh() {
+    if (busy) {
+      _refreshAgain = true;
+      return Future.value();
+    }
     if (_refresh != null) return _refresh!;
     final user = userId;
     if (user == null || !supported || _disposed) return Future.value();
     final epoch = _epoch;
-    final work = _check(user, epoch);
+    _refreshAgain = false;
+    final work = _check(user, epoch, _statusRevision);
     _refresh = work;
     return work.whenComplete(() {
-      if (_current(epoch, user)) _refresh = null;
+      if (_current(epoch, user)) {
+        _refresh = null;
+        if (_refreshAgain && !busy) unawaited(refresh());
+      }
     });
   }
 
-  Future<void> _check(String user, int epoch) async {
+  Future<void> _check(String user, int epoch, int revision) async {
+    bool current() =>
+        _current(epoch, user) && revision == _statusRevision && !busy;
     checking = true;
     _notify();
     try {
@@ -138,26 +155,26 @@ class DeletionController extends ChangeNotifier with WidgetsBindingObserver {
       final next = await repository
           .status(user)
           .timeout(const Duration(seconds: 15));
-      if (!_current(epoch, user)) return;
+      if (!_current(epoch, user) || revision != _statusRevision || busy) return;
       if (next.restricted) {
         status = next;
         await _restrict(user, epoch);
       } else {
         if (_blocked || status?.restricted == true) {
           await cleanup(user);
-          if (!_current(epoch, user)) return;
+          if (!current()) return;
           await local.setRestricted(user, false);
-          if (!_current(epoch, user)) return;
+          if (!current()) return;
           await cache.bindUser(user);
         }
-        if (!_current(epoch, user)) return;
+        if (!current()) return;
         status = next;
         _blocked = false;
         cleanupError = null;
       }
       error = null;
     } catch (issue) {
-      if (!_current(epoch, user)) return;
+      if (!_current(epoch, user) || revision != _statusRevision || busy) return;
       var offline = false;
       if (isConnectionFailure(issue) &&
           !_blocked &&
@@ -167,7 +184,7 @@ class DeletionController extends ChangeNotifier with WidgetsBindingObserver {
           offline = (await cache.circles(user)).any((c) => c.validAt(clock()));
         } catch (_) {}
       }
-      if (!_current(epoch, user)) return;
+      if (!current()) return;
       if (offline) {
         status ??= const DeletionStatus(state: 'active');
       } else {
@@ -187,6 +204,7 @@ class DeletionController extends ChangeNotifier with WidgetsBindingObserver {
     final user = userId;
     if (user == null || busy || restricted || !supported) return false;
     busy = true;
+    _statusRevision++;
     _blocked = true;
     error = null;
     _notify();
@@ -218,6 +236,7 @@ class DeletionController extends ChangeNotifier with WidgetsBindingObserver {
       if (_current(epoch, user)) {
         busy = false;
         _notify();
+        if (_refreshAgain) unawaited(refresh());
       }
     }
   }
@@ -226,6 +245,7 @@ class DeletionController extends ChangeNotifier with WidgetsBindingObserver {
     final user = userId;
     if (user == null || busy || status?.canCancel != true) return false;
     busy = true;
+    _statusRevision++;
     error = null;
     _notify();
     final epoch = _epoch;
@@ -256,6 +276,7 @@ class DeletionController extends ChangeNotifier with WidgetsBindingObserver {
       if (_current(epoch, user)) {
         busy = false;
         _notify();
+        if (_refreshAgain) unawaited(refresh());
       }
     }
   }

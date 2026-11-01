@@ -40,6 +40,7 @@ class _Repository implements DeletionRepository {
   );
   Object? failure;
   Completer<DeletionStatus>? delayed;
+  Completer<void>? requestHold;
   int requests = 0, cancels = 0, reads = 0;
   String? password;
   String? requestedUser;
@@ -60,6 +61,7 @@ class _Repository implements DeletionRepository {
     requests++;
     this.password = password;
     requestedUser = userId;
+    await requestHold?.future;
     if (failure != null) throw failure!;
     value = pending(value.role!);
     onRequested?.call();
@@ -517,6 +519,59 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  test(
+    'a stale active read cannot override a newer restriction signal',
+    () async {
+      await controller.bindUser('caregiver');
+      final stale = Completer<DeletionStatus>();
+      repository.delayed = stale;
+      final read = controller.refresh();
+      await Future<void>.delayed(Duration.zero);
+      repository.delayed = null;
+      repository.value = pending();
+      repository.events.add(true);
+      expect(controller.restricted, isTrue);
+      stale.complete(const DeletionStatus(state: 'active'));
+      await read;
+      await controller.refresh();
+      expect(controller.restricted, isTrue);
+      expect(controller.status?.state, 'pending');
+      expect(await local.restricted('caregiver'), isTrue);
+    },
+  );
+
+  test('status polling cannot unblock an in-flight deletion request', () async {
+    await controller.bindUser('caregiver');
+    repository.requestHold = Completer<void>();
+    final sent = controller.request('test-password', 'DELETE');
+    await Future<void>.delayed(Duration.zero);
+    final reads = repository.reads;
+    await controller.refresh();
+    expect(repository.reads, reads);
+    expect(controller.restricted, isTrue);
+    repository.requestHold!.complete();
+    expect(await sent, isTrue);
+    await controller.refresh();
+    expect(controller.status?.state, 'pending');
+    expect(controller.restricted, isTrue);
+  });
+
+  test('a pre-cancellation read cannot reinstate the pending state', () async {
+    repository.value = pending();
+    await controller.bindUser('caregiver');
+    final stale = Completer<DeletionStatus>();
+    repository.delayed = stale;
+    final read = controller.refresh();
+    await Future<void>.delayed(Duration.zero);
+    repository.delayed = null;
+    expect(await controller.cancel(), isTrue);
+    stale.complete(pending());
+    await read;
+    expect(controller.status?.state, 'canceled');
+    expect(controller.restricted, isFalse);
+    expect(await local.restricted('caregiver'), isFalse);
+  });
+
   testWidgets('role impact summary fits a narrow screen with large text', (
     tester,
   ) async {

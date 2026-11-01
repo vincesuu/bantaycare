@@ -112,7 +112,21 @@ class SupabaseDeletionRepository implements DeletionRepository {
         );
       }
       if (e.code == '42501') throw CloudAccessFailure(e.message);
+      if (['PGRST301', 'PGRST302', 'PGRST303', '401', '403'].contains(e.code)) {
+        throw const CloudAccessFailure(
+          'Your session is no longer authorized. Sign in online again.',
+          authentication: true,
+        );
+      }
       if (e.code == 'P0001') throw CloudRuleFailure(e.message);
+      rethrow;
+    } on AuthException catch (e) {
+      if (['400', '401', '403'].contains(e.statusCode)) {
+        throw const CloudAccessFailure(
+          'Your session is no longer authorized. Sign in online again.',
+          authentication: true,
+        );
+      }
       rethrow;
     } on FunctionException catch (e) {
       final message = e.details is Map ? e.details['message'] : null;

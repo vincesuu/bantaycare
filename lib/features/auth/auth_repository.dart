@@ -133,3 +133,16 @@ String authError(Object error) {
   }
   return 'Could not reach authentication. Check your connection and try again.';
 }
+
+/// A bad email callback is not evidence that the current session was revoked.
+bool invalidatesAuthSession(AuthException error) =>
+    !isConnectionFailure(error) &&
+    ![
+      'otp_expired',
+      'flow_state_expired',
+      'flow_state_not_found',
+      'bad_code_verifier',
+      'bad_oauth_state',
+      'bad_oauth_callback',
+    ].contains(error.code) &&
+    ['400', '401', '403'].contains(error.statusCode);
