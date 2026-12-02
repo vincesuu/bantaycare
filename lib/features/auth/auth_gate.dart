@@ -341,31 +341,49 @@ class _AuthGateState extends State<AuthGate> {
         if (controller.identity != null || _reminders.error == null) {
           return navigation;
         }
-        return Column(
-          children: [
-            SafeArea(
-              bottom: false,
-              child: Material(
-                color: Theme.of(context).colorScheme.errorContainer,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    children: [
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(_reminders.error!),
+        return ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: LayoutBuilder(
+            builder: (context, viewport) => Column(
+              children: [
+                SafeArea(
+                  bottom: false,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight:
+                          (viewport.maxHeight -
+                                  MediaQuery.viewInsetsOf(context).bottom)
+                              .clamp(0, double.infinity) *
+                          .25,
+                    ),
+                    child: SingleChildScrollView(
+                      child: Material(
+                        color: Theme.of(context).colorScheme.errorContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            children: [
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(_reminders.error!),
+                              ),
+                              TextButton(
+                                onPressed: _reminders.retry,
+                                child: const Text(
+                                  'Retry local reminder cleanup',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      TextButton(
-                        onPressed: _reminders.retry,
-                        child: const Text('Retry local reminder cleanup'),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
+                Expanded(child: navigation),
+              ],
             ),
-            Expanded(child: navigation),
-          ],
+          ),
         );
       },
     );

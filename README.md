@@ -6,6 +6,10 @@ Start with [Supabase setup](docs/SUPABASE_SETUP.md): apply the versioned SQL mig
 
 ## Current progress
 
+The [2 December 2026 checkpoint](docs/CHECKPOINT_2026-12-02.md) restores the previous
+committed UI, retains three focused UI fixes, and records the 404-test suite and
+remaining device checks. The premium redesign is excluded from this checkpoint.
+
 This checkpoint extends `9f258f7` with profile/summary editing, emergency contacts, transactional care activity, owner-only PDF reports and the completed UI work. **Migration 010 is prepared; hosted deployment remains unconfirmed.** See [fresh backup checks and unverified items](docs/CHECKPOINT_2026-11-01.md) and [permissions, retention, dependencies, deployment and consolidated acceptance walkthrough](docs/CIRCLE_TOOLS.md).
 
 The [UI and copy polish](docs/UI_POLISH.md) builds on this feature work and design while improving form hints, feedback, large-text layouts and accessibility. It adds no backend/dependency changes.

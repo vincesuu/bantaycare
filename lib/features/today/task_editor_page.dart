@@ -101,7 +101,27 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
     final time = await showTimePicker(
       context: context,
       initialTime: _selectedTime ?? TimeOfDay.fromDateTime(widget.session.date),
-      helpText: 'Choose scheduled time',
+      helpText: 'Scheduled time',
+      // Material's input picker needs 280dp for its controls. Keep AM/PM and
+      // both actions inside a 320dp dialog without shrinking the user's text.
+      builder: (context, child) {
+        final theme = Theme.of(context);
+        return Theme(
+          data: theme.copyWith(
+            timePickerTheme: theme.timePickerTheme.copyWith(
+              padding: MediaQuery.sizeOf(context).width < 360
+                  ? const EdgeInsets.symmetric(horizontal: 4, vertical: 24)
+                  : null,
+              // AM/PM occupy fixed native slots; use the scalable button label
+              // style so both letters fit at 200% text without clipping.
+              dayPeriodTextStyle: theme.textTheme.labelLarge?.copyWith(
+                height: 1.1,
+              ),
+            ),
+          ),
+          child: child!,
+        );
+      },
     );
     if (!mounted || time == null) return;
     setState(() {

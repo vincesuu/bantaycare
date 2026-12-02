@@ -268,6 +268,7 @@ class _ContactEditorState extends State<_ContactEditor> {
         body: SafeArea(
           child: CarePage(
             children: [
+              SessionStorageStatus(session: widget.access.session),
               Form(
                 key: _form,
                 child: Column(
@@ -276,7 +277,7 @@ class _ContactEditorState extends State<_ContactEditor> {
                       autovalidateMode: AutovalidateMode.onUserInteraction,
                       key: const ValueKey('contact-name'),
                       controller: _name,
-                      enabled: !_busy,
+                      enabled: !_busy && widget.access.online,
                       maxLength: 100,
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
@@ -295,7 +296,7 @@ class _ContactEditorState extends State<_ContactEditor> {
                       textCapitalization: TextCapitalization.words,
                       textInputAction: TextInputAction.next,
                       controller: _relationship,
-                      enabled: !_busy,
+                      enabled: !_busy && widget.access.online,
                       maxLength: 80,
                       decoration: const InputDecoration(
                         labelText: 'Relationship',
@@ -310,7 +311,7 @@ class _ContactEditorState extends State<_ContactEditor> {
                       autovalidateMode: AutovalidateMode.onUserInteraction,
                       key: const ValueKey('contact-phone'),
                       controller: _phone,
-                      enabled: !_busy,
+                      enabled: !_busy && widget.access.online,
                       maxLength: 40,
                       keyboardType: TextInputType.phone,
                       textInputAction: TextInputAction.done,

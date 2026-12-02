@@ -8,6 +8,13 @@ records a manual check, but this workspace did not independently repeat it.
 
 ## Purpose
 
+The [2 December 2026 restored UI checkpoint](CHECKPOINT_2026-12-02.md) retains the
+previous committed presentation from `86d9f23` (UI code from `ea067e9`), with three
+focused fixes for reminder-cleanup error scrolling, narrow time-picker controls,
+and offline contact fields. The premium redesign was reverted. The checkpoint
+records the 404-test suite and remaining device checks; product and backend
+contracts below remain in force.
+
 BantayCare is a Flutter care-coordination app backed by Supabase. It coordinates
 scheduled care tasks and caregiver handovers through a patient-owned shared care
 circle. The existing demo is an isolated local experience; authenticated accounts
