@@ -1,3 +1,4 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
 import 'package:bantaycare/app/bantaycare_app.dart';
 import 'package:bantaycare/features/today/widgets/task_card.dart';
 import 'package:bantaycare/shared/state/care_session.dart';
@@ -18,7 +19,10 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 Future<void> _tab(WidgetTester tester, String name) => _tap(
   tester,
-  find.descendant(of: find.byType(NavigationBar), matching: find.text(name)),
+  find.descendant(
+    of: find.byType(CareFloatingNavigation),
+    matching: find.text(name),
+  ),
 );
 
 List<String> _visibleActivities(WidgetTester tester) => tester
@@ -195,7 +199,9 @@ void main() {
     await _start(tester, await _repository());
     await _tap(tester, find.text('Open handover'));
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      tester
+          .widget<CareFloatingNavigation>(find.byType(CareFloatingNavigation))
+          .selectedIndex,
       1,
     );
     expect(find.text('Awaiting acknowledgment'), findsWidgets);

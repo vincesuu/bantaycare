@@ -1,3 +1,4 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
 import 'package:bantaycare/app/app_theme.dart';
 import 'package:bantaycare/app/bantaycare_app.dart';
 import 'package:bantaycare/app/care_shell.dart';
@@ -30,7 +31,10 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 Future<void> _tab(WidgetTester tester, String label) => _tap(
   tester,
-  find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
+  find.descendant(
+    of: find.byType(CareFloatingNavigation),
+    matching: find.text(label),
+  ),
 );
 
 CloudCareSession _session(
@@ -136,7 +140,7 @@ void main() {
       await _tab(tester, 'Handover');
       expect(find.textContaining('Recipient no longer a member'), findsWidgets);
       expect(find.byKey(const ValueKey('acknowledge-handover')), findsNothing);
-      expect(find.text('Ready for review (1)'), findsNothing);
+      expect(find.text('Needs your review (1)'), findsNothing);
     },
   );
 

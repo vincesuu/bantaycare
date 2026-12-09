@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_images.dart';
 import '../../app/design_tokens.dart';
 import '../../shared/formatters.dart';
 import '../../shared/models/care_models.dart';
 import '../../shared/state/care_state.dart';
-import '../../shared/widgets/care_components.dart';
-import '../../shared/widgets/care_page.dart';
+import '../../shared/widgets/care_notebook_palette.dart';
 import 'handover_detail_page.dart';
 import 'handover_editor_page.dart';
-import 'widgets/handover_summary_card.dart';
-import 'widgets/handover_history_tile.dart';
+import 'widgets/handover_composition.dart';
 
 enum _HistoryFilter { all, received, sent }
 
@@ -119,25 +118,41 @@ class _HandoverPageState extends State<HandoverPage> {
       _HistoryFilter.received => received,
       _HistoryFilter.sent => sent,
     };
-    return CarePage(
+    return HandoverCanvas(
       key: const PageStorageKey('handover'),
       children: [
-        CarePageHeader(
-          title: 'Handover',
-          subtitle: 'Shared care for ${session.patient.name}',
-          action: session.isDemo || session.activeCaregiver.role == 'caregiver'
+        HandoverShiftHero(
+          image: session.isDemo
+              ? AppImages.careHeroAsset
+              : AppImages.authenticatedCareHero,
+          patientName: session.patient.name,
+          caregiverName: session.activeCaregiver.name,
+          roleLabel: session.isDemo
+              ? 'Demo caregiver'
+              : session.activeCaregiver.role == 'patient'
+              ? 'Patient'
+              : 'Caregiver',
+          pendingCount: pendingTasks.length,
+          reviewCount: awaiting.length,
+        ),
+        HandoverPrimaryActions(
+          key: const ValueKey('handover-primary-actions'),
+          compose: session.isDemo || session.activeCaregiver.role == 'caregiver'
               ? FilledButton.icon(
                   key: const ValueKey('create-handover'),
-                  // Local composition does not need a pending cloud refresh to finish.
-                  // The draft permission still enforces caregiver membership/expiry;
-                  // review and sending keep their separate online checks.
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 14,
+                    ),
+                  ),
                   onPressed:
                       !session.canComposeHandover ||
                           session.isSaving ||
                           (session.isLoading && !session.canEditHandoverDraft)
                       ? null
                       : () => _create(context),
-                  icon: const Icon(Icons.note_add_outlined),
+                  icon: const Icon(Icons.edit_note_outlined, size: 18),
                   label: Text(
                     session.handoverDraft == null
                         ? session.supportsHandoverDrafts
@@ -147,23 +162,46 @@ class _HandoverPageState extends State<HandoverPage> {
                   ),
                 )
               : null,
-        ),
-        if (session.supportsHandoverDrafts &&
-            session.handoverDraft != null) ...[
-          const SizedBox(height: CareTokens.medium),
-          const CareHeading('Draft — not sent', icon: Icons.edit_note),
-          Text(
-            session.draftError != null
-                ? 'Draft storage needs attention. Open Continue draft to retry.'
-                : session.hasUnsavedDraft || session.isDraftSaving
-                ? 'Saving draft on this device…'
-                : 'Saved on this device. Open Continue draft to edit or review before sending.',
+          history: OutlinedButton.icon(
+            key: const ValueKey('view-handover-history'),
+            onPressed: _showHistory,
+            icon: const Icon(Icons.history, size: 18),
+            label: Text('View history (${history.length})'),
           ),
-          if (session.handoverDraft!.checkHistoryBeforeRetry)
-            const Text(
-              'A previous send may have succeeded. Check history before retrying to avoid sending twice.',
+        ),
+        if (session.supportsHandoverDrafts && session.handoverDraft != null)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: const BoxDecoration(
+              color: CareNotebookColors.tasks,
+              border: Border(
+                left: BorderSide(color: CareNotebookColors.forest, width: 3),
+              ),
             ),
-        ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Draft — not sent',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  session.draftError != null
+                      ? 'Draft storage needs attention. Open Continue draft to retry.'
+                      : session.hasUnsavedDraft || session.isDraftSaving
+                      ? 'Saving draft on this device…'
+                      : 'Saved on this device. Open Continue draft to edit or review before sending.',
+                ),
+                if (session.handoverDraft!.checkHistoryBeforeRetry) ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    'A previous send may have succeeded. Check history before retrying to avoid sending twice.',
+                  ),
+                ],
+              ],
+            ),
+          ),
         if (!session.canSendHandover && !session.isReadOnly) ...[
           const SizedBox(height: 12),
           Text(
@@ -172,89 +210,78 @@ class _HandoverPageState extends State<HandoverPage> {
                 : 'Invite another caregiver from Care Circle before sending a handover.',
           ),
         ],
-        const SizedBox(height: CareTokens.small),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            key: const ValueKey('view-handover-history'),
-            onPressed: _showHistory,
-            icon: const Icon(Icons.history),
-            label: Text('View history (${history.length})'),
-          ),
-        ),
-        const SizedBox(height: CareTokens.section),
-        CareHeading(
+        HandoverSectionHeading(
           awaiting.isEmpty
               ? 'Latest handover'
-              : 'Ready for review (${awaiting.length})',
+              : 'Needs your review (${awaiting.length})',
         ),
-        const SizedBox(height: CareTokens.medium),
-        if (featured == null)
-          const CareEmptyState(
-            title: 'No handovers yet',
-            message: 'Handovers need two caregivers in the circle. A caregiver can send a note and pending-task snapshot to another caregiver.',
+        if (featured == null) ...[
+          Text(
+            'No handovers yet',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Handovers need two caregivers in the circle. A caregiver can send a note and pending-task snapshot to another caregiver.',
+          ),
+        ] else
+          HandoverRecordPresentation(
+            session: session,
+            handover: featured,
+            featured: true,
+            onOpen: () => _open(context, featured),
           ),
         if (awaiting.isEmpty &&
             featured != null &&
             (session.isDemo ||
                 session.activeCaregiver.role == 'caregiver')) ...[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 12),
+          Text(
+            history.every((h) => h.acknowledgment != null)
+                ? 'All handovers acknowledged'
+                : 'No handovers awaiting your review',
+            style: const TextStyle(color: CareNotebookColors.muted),
+          ),
+        ],
+        if (awaiting.isEmpty &&
+            featured != null &&
+            !session.isDemo &&
+            session.activeCaregiver.role == 'patient') ...[
+          const SizedBox(height: 12),
+          const Text(
+            'Caregivers review and acknowledge the notes addressed to them.',
+          ),
+        ],
+        if (awaiting.length > 1) ...[
+          const HandoverSectionHeading('Also for your review'),
+          HandoverTimeline(
             children: [
-              const Icon(
-                Icons.check_circle_outline,
-                size: 20,
-                color: CareTokens.teal,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  history.every((h) => h.acknowledgment != null)
-                      ? 'All handovers acknowledged'
-                      : 'No handovers awaiting your review',
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: CareTokens.muted),
+              for (final record in awaiting.skip(1))
+                HandoverRecordPresentation(
+                  session: session,
+                  handover: record,
+                  keyPrefix: 'awaiting',
+                  onOpen: () => _open(context, record),
                 ),
-              ),
             ],
           ),
-          const SizedBox(height: CareTokens.medium),
         ],
-        if (featured != null)
-          HandoverSummaryCard(
-            session: session,
-            handover: featured,
-            onOpen: () => _open(context, featured),
-          ),
-        if (awaiting.length > 1) ...[
-          const SizedBox(height: CareTokens.large),
-          const CareHeading('Also for your review'),
-          const SizedBox(height: CareTokens.medium),
-          for (final record in awaiting.skip(1)) ...[
-            HandoverHistoryTile(
-              session: session,
-              handover: record,
-              keyPrefix: 'awaiting',
-              onOpen: () => _open(context, record),
-            ),
-            const SizedBox(height: CareTokens.medium),
-          ],
-        ],
-        const SizedBox(height: CareTokens.section),
-        CareHeading(
-          key: _historySection,
+        HandoverSectionHeading(
           'Handover history',
+          key: _historySection,
           subtitle: 'Sent and received · all statuses, newest first.',
         ),
-        const SizedBox(height: CareTokens.small),
         Wrap(
-          spacing: CareTokens.small,
-          runSpacing: CareTokens.small,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             for (final filter in _HistoryFilter.values)
               ChoiceChip(
                 key: ValueKey('handover-history-filter-${filter.name}'),
                 materialTapTargetSize: MaterialTapTargetSize.padded,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(6),
+                ),
                 selected: _historyFilter == filter,
                 onSelected: (_) => setState(() => _historyFilter = filter),
                 label: Text(switch (filter) {
@@ -265,86 +292,54 @@ class _HandoverPageState extends State<HandoverPage> {
               ),
           ],
         ),
-        const SizedBox(height: CareTokens.large),
-        if (visibleHistory.isEmpty)
-          CareEmptyState(
-            title: switch (_historyFilter) {
-              _HistoryFilter.all => 'No handover history yet',
-              _HistoryFilter.received => 'No received handovers',
-              _HistoryFilter.sent => 'No sent handovers',
-            },
-            message:
-                'History for ${session.patient.name} includes awaiting, acknowledged and canceled records. Choose All to see every handover shared with this circle.',
+        const SizedBox(height: 18),
+        if (visibleHistory.isEmpty) ...[
+          Text(switch (_historyFilter) {
+            _HistoryFilter.all => 'No handover history yet',
+            _HistoryFilter.received => 'No received handovers',
+            _HistoryFilter.sent => 'No sent handovers',
+          }, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Text(
+            'History for ${session.patient.name} includes awaiting, acknowledged and canceled records. Choose All to see every handover shared with this circle.',
           ),
-        for (final record in visibleHistory)
-          // Let the tile lay out at its actual text width. IntrinsicHeight
-          // underestimated wrapped cancellation metadata beside the chevron,
-          // leaving painted text outside the row's visible/tappable bounds.
-          Stack(
+        ] else
+          HandoverTimeline(
+            key: const ValueKey('handover-history-track'),
             children: [
-              const PositionedDirectional(
-                start: 11,
-                top: 34,
-                bottom: 0,
-                width: 2,
-                child: ColoredBox(color: CareTokens.border),
-              ),
-              PositionedDirectional(
-                start: 7,
-                top: 24,
-                width: 10,
-                height: 10,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: record.isCanceled
-                        ? CareTokens.muted
-                        : record.acknowledgment == null
-                        ? CareTokens.warning
-                        : CareTokens.success,
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: 24,
-                  bottom: CareTokens.medium,
-                ),
-                child: HandoverHistoryTile(
+              for (final record in visibleHistory)
+                HandoverRecordPresentation(
                   session: session,
                   handover: record,
                   onOpen: () => _open(context, record),
                 ),
-              ),
             ],
           ),
-        const SizedBox(height: CareTokens.section),
-        CareHeading(
+        HandoverSectionHeading(
           'Pending tasks (${pendingTasks.length})',
           subtitle: 'Current tasks shared with Today. This list changes as care is updated.',
         ),
-        const SizedBox(height: CareTokens.medium),
         if (pendingTasks.isEmpty)
-          CareEmptyState(
-            title: 'No pending tasks.',
-            message: session.tasks.isEmpty
+          Text(
+            session.tasks.isEmpty
                 ? 'No care tasks have been scheduled yet.'
                 : 'All scheduled care tasks are complete.',
           )
         else
-          for (final task in pendingTasks) ...[
-            Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(16),
-                leading: const Icon(Icons.schedule),
-                title: Text(task.title),
-                subtitle: Text(
-                  '${timestampLabel(task.scheduledAt)} · Pending\n${session.taskAssignmentLabel(task)}${task.details.isEmpty ? '' : '\n${task.details}'}',
+          Column(
+            children: [
+              for (var i = 0; i < pendingTasks.length; i++) ...[
+                const Divider(height: 1),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  title: Text(pendingTasks[i].title),
+                  subtitle: Text(
+                    '${timestampLabel(pendingTasks[i].scheduledAt)} · Pending\n${session.taskAssignmentLabel(pendingTasks[i])}${pendingTasks[i].details.isEmpty ? '' : '\n${pendingTasks[i].details}'}',
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: CareTokens.medium),
-          ],
+              ],
+            ],
+          ),
       ],
     );
   }

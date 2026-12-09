@@ -21,9 +21,9 @@ class RemindersPage extends StatelessWidget {
       body: SafeArea(
         child: CarePage(
           children: [
-            Text(
+            const CareHeading(
               'Task reminders on this device',
-              style: Theme.of(context).textTheme.headlineSmall,
+              icon: Icons.notifications_outlined,
             ),
             const SizedBox(height: 12),
             const Text(

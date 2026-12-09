@@ -37,10 +37,10 @@ abstract final class AppTheme {
       visualDensity: VisualDensity.standard,
       textTheme: base.textTheme.copyWith(
         headlineMedium: base.textTheme.headlineMedium?.copyWith(
-          fontSize: 28,
+          fontSize: 32,
           fontWeight: FontWeight.w600,
-          letterSpacing: -.5,
-          height: 1.2,
+          letterSpacing: -1,
+          height: 1.15,
         ),
         headlineSmall: base.textTheme.headlineSmall?.copyWith(
           fontSize: 20,
@@ -89,7 +89,8 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleSpacing: 16,
+        titleSpacing: 20,
+        toolbarHeight: 64,
       ),
       cardTheme: CardThemeData(
         color: CareTokens.surface,
@@ -103,9 +104,15 @@ abstract final class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         floatingLabelBehavior: FloatingLabelBehavior.always,
-        hintStyle: const TextStyle(color: CareTokens.muted),
+        hintStyle: const TextStyle(color: CareTokens.muted, fontSize: 14),
+        labelStyle: const TextStyle(color: CareTokens.ink, fontSize: 14),
+        floatingLabelStyle: const TextStyle(
+          color: CareTokens.deepTeal,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(CareTokens.fieldRadius),
           borderSide: const BorderSide(color: CareTokens.teal, width: 2),
         ),
         hintMaxLines: 2,
@@ -114,10 +121,24 @@ abstract final class AppTheme {
         filled: true,
         fillColor: Colors.white,
         contentPadding: const EdgeInsets.all(16),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(CareTokens.fieldRadius),
+        ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(CareTokens.fieldRadius),
           borderSide: const BorderSide(color: CareTokens.inputBorder),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(CareTokens.fieldRadius),
+          borderSide: const BorderSide(color: CareTokens.border),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(CareTokens.fieldRadius),
+          borderSide: const BorderSide(color: CareTokens.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(CareTokens.fieldRadius),
+          borderSide: const BorderSide(color: CareTokens.error, width: 2),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -153,7 +174,7 @@ abstract final class AppTheme {
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        indicatorColor: CareTokens.mint,
+        indicatorColor: CareTokens.deepTeal,
         indicatorShape: const StadiumBorder(),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith(
@@ -168,7 +189,7 @@ abstract final class AppTheme {
         iconTheme: WidgetStateProperty.resolveWith(
           (states) => IconThemeData(
             color: states.contains(WidgetState.selected)
-                ? CareTokens.teal
+                ? Colors.white
                 : CareTokens.muted,
             size: 22,
           ),
@@ -189,6 +210,20 @@ abstract final class AppTheme {
         color: CareTokens.border,
         thickness: .7,
         space: 1,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: CareTokens.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(CareTokens.heroRadius),
+          side: const BorderSide(color: CareTokens.border),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: CareTokens.surface,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
       ),
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {

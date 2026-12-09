@@ -1,3 +1,5 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
+
 import 'dart:async';
 
 import 'package:bantaycare/app/app_theme.dart';
@@ -95,7 +97,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(CareFloatingNavigation),
         matching: find.text('Handover'),
       ),
     );

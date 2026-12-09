@@ -1,195 +1,81 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../app/design_tokens.dart';
 import '../../shared/state/care_state.dart';
+import '../../shared/widgets/care_components.dart';
+import '../../shared/widgets/care_composition.dart';
+import '../../shared/widgets/care_page.dart';
 import '../../shared/widgets/care_photo.dart';
 
 class WelcomePage extends StatelessWidget {
   const WelcomePage({super.key, required this.session});
   final CareState session;
-
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: Stack(
-      fit: StackFit.expand,
-      children: [
-        const ColoredBox(color: CareTokens.deepTeal),
-        LayoutBuilder(
-          builder: (context, constraints) => Align(
-            alignment: Alignment.topCenter,
-            child: SizedBox(
-              width: constraints.maxWidth,
-              height: constraints.maxHeight * .56,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Padding(
-                    // Reserve the existing logo's area without moving the logo
-                    // or changing this hero frame's height.
-                    padding: EdgeInsets.only(
-                      top: math.min(
-                        constraints.maxHeight * .56 * .6,
-                        MediaQuery.paddingOf(context).top +
-                            28 +
-                            math.max(
-                              24,
-                              MediaQuery.textScalerOf(context).scale(18) * 1.2,
-                            ) +
-                            28,
-                      ),
-                    ),
-                    child: const CarePhoto(alignment: Alignment(-.25, 1)),
+    bottomNavigationBar: SafeArea(
+      top: false,
+      minimum: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      child: FilledButton(
+        key: const ValueKey('get-started'),
+        onPressed: session.isCompletingOnboarding
+            ? null
+            : session.completeOnboarding,
+        child: Text(session.isCompletingOnboarding ? 'Saving…' : 'Get started'),
+      ),
+    ),
+    body: SafeArea(
+      child: CarePage(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.health_and_safety_outlined,
+                  color: CareTokens.teal,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'BantayCare',
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: [.55, 1],
-                        colors: [Colors.transparent, CareTokens.deepTeal],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              stops: [0, .15, .34, .64, 1],
-              colors: [
-                Color(0xB3064F46),
-                Color(0x22064F46),
-                Color(0x11064F46),
-                Color(0xF0064F46),
-                Color(0xFF007563),
+                ),
               ],
             ),
           ),
-        ),
-        SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: IntrinsicHeight(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: CareTokens.deepTeal,
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(
-                                Icons.health_and_safety_outlined,
-                                color: Colors.white,
-                                size: 24,
-                              ),
-                              SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'BantayCare',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Spacer(),
-                        const SizedBox(height: 240),
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            'Care together.\nEvery day.',
-                            style: Theme.of(context).textTheme.headlineMedium
-                                ?.copyWith(
-                                  color: Colors.white,
-                                  fontSize: 36,
-                                  height: 1.12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'A shared plan for the people you care for.',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            height: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'Explore with fictional demo data. Your changes stay on this device.',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            height: 1.4,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        if (session.saveError != null) ...[
-                          Semantics(
-                            liveRegion: true,
-                            child: const Text(
-                              'Could not save your welcome preference. Please try Get started again.',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        FilledButton(
-                          key: const ValueKey('get-started'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: CareTokens.deepTeal,
-                            disabledBackgroundColor: CareTokens.mint,
-                            disabledForegroundColor: CareTokens.deepTeal,
-                          ),
-                          onPressed: session.isCompletingOnboarding
-                              ? null
-                              : session.completeOnboarding,
-                          child: Text(
-                            session.isCompletingOnboarding
-                                ? 'Saving…'
-                                : 'Get started',
-                          ),
-                        ),
-                        // Keep the existing footer's breathing room so reset
-                        // feedback cannot cover the primary action.
-                        const SizedBox(height: 48),
-                      ],
-                    ),
-                  ),
+          const SizedBox(height: 24),
+          Text(
+            'Care together.\nEvery day.',
+            style: Theme.of(context).textTheme.headlineMedium
+                ?.copyWith(fontSize: 38, height: 1.08),
+          ),
+          const SizedBox(height: 14),
+          const Text('A shared plan for the people you care for.'),
+          const SizedBox(height: 24),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(32),
+            child: const SizedBox(height: 190, child: CarePhoto()),
+          ),
+          const SizedBox(height: 24),
+          CareFormSheet(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Explore with fictional demo data. Your changes stay on this device.',
                 ),
-              ),
+                const SizedBox(height: 20),
+                if (session.saveError != null)
+                  const CareFeedback(
+                    'Could not save your welcome preference. Please try Get started again.',
+                  ),
+                const SizedBox(height: 24),
+              ],
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }

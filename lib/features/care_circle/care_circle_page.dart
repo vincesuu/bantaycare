@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_images.dart';
 import '../../app/design_tokens.dart';
 import '../../shared/state/care_state.dart';
 import '../../shared/models/care_models.dart';
 import '../../shared/widgets/care_components.dart';
-import '../../shared/widgets/care_page.dart';
+import '../../shared/widgets/care_notebook.dart';
+import '../../shared/widgets/care_notebook_palette.dart';
 import '../../shared/widgets/care_photo.dart';
 import '../../shared/widgets/reset_demo_button.dart';
 
@@ -75,32 +77,84 @@ class CareCirclePage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => CarePage(
+  Widget build(BuildContext context) => CareNotebookPage(
     key: const PageStorageKey('care-circle'),
     children: [
-      Semantics(
-        header: true,
-        child: Text(
-          'Care Circle',
-          style: Theme.of(context).textTheme.headlineMedium,
+      Text('Care Circle', style: Theme.of(context).textTheme.titleLarge),
+      if (!session.isDemo) ...[
+        const SizedBox(height: 16),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: const SizedBox(
+            height: 140,
+            child: CarePhoto(image: AppImages.authenticatedCareHero),
+          ),
         ),
+      ],
+      CareNotebookIdentity(
+        key: const ValueKey('patient-identity'),
+        name: session.patient.name,
+        contextLabel: session.isDemo
+            ? 'Fictional demo patient'
+            : session.isReadOnly
+            ? 'Offline · read-only care'
+            : session.activeCaregiver.id == session.patient.id
+            ? 'Your care circle · You manage access'
+            : 'Shared patient care · Caregiver access',
+        summary: session.patient.about.isEmpty
+            ? 'No patient summary added yet.'
+            : session.patient.about,
       ),
-      const SizedBox(height: 4),
-      const Text('A shared plan. A circle of support.'),
-      const SizedBox(height: CareTokens.section),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(CareTokens.radius),
-        child: const SizedBox(height: 140, child: CarePhoto()),
+      const CareNotebookSection('People'),
+      Text(
+        '${session.caregivers.length} ${session.caregivers.length == 1 ? 'caregiver' : 'caregivers'} in ${session.patient.name}’s circle',
+        style: const TextStyle(color: CareNotebookColors.muted),
       ),
-      const SizedBox(height: CareTokens.medium),
-      const CareHeading('Patient'),
       const SizedBox(height: 12),
-      PatientSummary(patient: session.patient, isDemo: session.isDemo),
-      const SizedBox(height: CareTokens.section),
+      if (session.caregivers.isEmpty) ...[
+        Text(
+          'No caregivers yet',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        const Text('Create an invite below and share it with your caregiver.'),
+      ] else
+        CareNotebookSurface(
+          padding: 0,
+          child: Column(
+            key: const ValueKey('caregiver-directory'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < session.caregivers.length; i++) ...[
+                if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+                _CaregiverRow(
+                  key: ValueKey('caregiver-card-${session.caregivers[i].id}'),
+                  caregiver: session.caregivers[i],
+                  session: session,
+                  removeAction:
+                      !session.isDemo &&
+                          session.activeCaregiver.id == session.patient.id
+                      ? CareNotebookAction(
+                          key: ValueKey(
+                            'remove-caregiver-${session.caregivers[i].id}',
+                          ),
+                          label: 'Remove caregiver',
+                          destructive: true,
+                          onTap:
+                              session.canRemoveCaregiver(
+                                session.caregivers[i].id,
+                              )
+                              ? () => _remove(context, session.caregivers[i])
+                              : null,
+                        )
+                      : null,
+                ),
+              ],
+            ],
+          ),
+        ),
       if (session.isDemo)
-        CarePanel(
-          glass: true,
-          color: CareTokens.mint,
+        CareNotebookSurface(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -137,127 +191,105 @@ class CareCirclePage extends StatelessWidget {
             ],
           ),
         ),
-      const SizedBox(height: CareTokens.section),
-      if (session.caregivers.isEmpty)
-        const CareEmptyState(
-          title: 'No caregivers yet',
-          message: 'Create an invite below and share it with your caregiver.',
-        ),
-      CareHeading(
-        'People',
-        subtitle:
-            '${session.caregivers.length} ${session.caregivers.length == 1 ? 'caregiver' : 'caregivers'} in ${session.patient.name}’s circle',
-      ),
-      const SizedBox(height: CareTokens.medium),
-      for (final caregiver in session.caregivers) ...[
-        CarePanel(
-          key: ValueKey('caregiver-card-${caregiver.id}'),
-          glass: true,
-          color: caregiver.id == session.activeCaregiver.id
-              ? CareTokens.mint
-              : null,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  InitialsAvatar(name: caregiver.name),
-                  const SizedBox(width: CareTokens.medium),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          caregiver.name,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                        Text(
-                          caregiver.role == 'patient' ? 'Patient' : 'Caregiver',
-                        ),
-                        if (session.isDemo)
-                          Text(
-                            'Fictional demo caregiver',
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: CareTokens.muted),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              if (caregiver.id == session.activeCaregiver.id) ...[
-                const SizedBox(height: CareTokens.medium),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: CareStatusChip(
-                    label: session.isDemo
-                        ? 'Active demo profile'
-                        : 'Your signed-in account',
-                    tone: CareTone.info,
-                    icon: Icons.check_circle_outline,
-                  ),
-                ),
-              ],
-              if (!session.isDemo &&
-                  session.activeCaregiver.id == session.patient.id) ...[
-                const SizedBox(height: CareTokens.medium),
-                Text(
-                  '${session.pendingAssignmentCount(caregiver.id)} pending assignments',
-                ),
-                const SizedBox(height: 8),
-                const Divider(),
-                CareActionRow(
-                  key: ValueKey('remove-caregiver-${caregiver.id}'),
-                  label: 'Remove caregiver',
-                  icon: Icons.person_remove_outlined,
-                  destructive: true,
-                  onTap: session.canRemoveCaregiver(caregiver.id)
-                      ? () => _remove(context, caregiver)
-                      : null,
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: CareTokens.medium),
-      ],
-      const SizedBox(height: CareTokens.section),
       if (!session.isDemo) ...[
         if (accountActions != null)
           accountActions!
-        else
-          CarePanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const CareHeading('Your account'),
-                const SizedBox(height: 8),
-                Text(
-                  session.activeCaregiver.name,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                Text(
-                  session.activeCaregiver.role == 'patient'
-                      ? 'Patient'
-                      : 'Caregiver',
-                ),
-              ],
-            ),
+        else ...[
+          const CareNotebookSection('Your account'),
+          Text(
+            session.activeCaregiver.name,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
+          Text(
+            session.activeCaregiver.role == 'patient' ? 'Patient' : 'Caregiver',
+          ),
+        ],
       ],
-      const SizedBox(height: CareTokens.medium),
-      if (session.isDemo)
-        const CareHeading(
+      if (session.isDemo) ...[
+        const CareNotebookSection(
           'Local demo data',
           subtitle: 'Saved on this device. Resetting replaces your tasks and handover history with the fictional starting data.',
         ),
-      const SizedBox(height: CareTokens.medium),
-      if (session.isDemo)
         Align(
           alignment: Alignment.centerLeft,
           child: ResetDemoButton(session: session),
         ),
+      ],
     ],
+  );
+}
+
+class _CaregiverRow extends StatelessWidget {
+  const _CaregiverRow({
+    super.key,
+    required this.caregiver,
+    required this.session,
+    this.removeAction,
+  });
+  final Caregiver caregiver;
+  final CareState session;
+  final Widget? removeAction;
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: caregiver.id == session.activeCaregiver.id
+        ? CareNotebookColors.sage
+        : Colors.transparent,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CareNotebookAvatar(name: caregiver.name, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      caregiver.name,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(caregiver.role == 'patient' ? 'Patient' : 'Caregiver'),
+                    Text(
+                      caregiver.id == session.patient.id
+                          ? 'Circle owner · Manages access'
+                          : 'Member · Shared care access',
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: CareNotebookColors.muted),
+                    ),
+                    if (session.isDemo)
+                      const Text(
+                        'Fictional demo caregiver',
+                        style: TextStyle(color: CareNotebookColors.muted),
+                      ),
+                    if (caregiver.id == session.activeCaregiver.id) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        session.isDemo
+                            ? 'Active demo profile'
+                            : 'Your signed-in account',
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ],
+                    if (!session.isDemo &&
+                        session.activeCaregiver.id == session.patient.id) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '${session.pendingAssignmentCount(caregiver.id)} pending assignments',
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        ?removeAction,
+      ],
+    ),
   );
 }

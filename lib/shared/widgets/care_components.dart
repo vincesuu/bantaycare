@@ -79,7 +79,7 @@ class CareStatusChip extends StatelessWidget {
     label: label,
     child: ExcludeSemantics(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: tone.background,
           borderRadius: BorderRadius.circular(100),
@@ -110,7 +110,7 @@ class CarePanel extends StatelessWidget {
     super.key,
     required this.child,
     this.color,
-    this.padding = CareTokens.inset,
+    this.padding = CareTokens.section,
     this.glass = false,
   });
   final Widget child;
@@ -122,6 +122,7 @@ class CarePanel extends StatelessWidget {
   Widget build(BuildContext context) => glass
       ? CareGlassPanel(tint: color, padding: padding, child: child)
       : Card(
+          clipBehavior: Clip.antiAlias,
           color: color,
           child: Padding(padding: EdgeInsets.all(padding), child: child),
         );
@@ -235,7 +236,7 @@ class PatientSummary extends StatelessWidget {
                 children: [
                   Text(
                     patient.name,
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   Text(
                     compact || !isDemo
@@ -396,7 +397,7 @@ class CareActionRow extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: destructive ? CareTokens.errorSurface : CareTokens.mint,
-            borderRadius: BorderRadius.circular(10),
+            shape: BoxShape.circle,
           ),
           child: Icon(
             icon,
@@ -421,7 +422,6 @@ class CareActionGroup extends StatelessWidget {
   final List<Widget> children;
   @override
   Widget build(BuildContext context) => CarePanel(
-    glass: true,
     padding: 0,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -434,6 +434,124 @@ class CareActionGroup extends StatelessWidget {
             ),
           children[i],
         ],
+      ],
+    ),
+  );
+}
+
+/// The one prominent care item on a page. All data and actions come from the
+/// caller; this surface never decides which task is next or who may act.
+class CareFeature extends StatelessWidget {
+  const CareFeature({
+    super.key,
+    required this.eyebrow,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.footer,
+  });
+  final String eyebrow, title, subtitle;
+  final String? footer;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: CareTokens.deepTeal,
+    borderRadius: BorderRadius.circular(CareTokens.heroRadius),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(CareTokens.heroRadius),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    eyebrow,
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(color: Colors.white),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Icon(
+                  Icons.arrow_outward_rounded,
+                  size: 22,
+                  color: Colors.white,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(color: Colors.white, fontSize: 20, height: 1.25),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                color: Colors.white,
+                height: 1.5,
+                fontSize: 12,
+              ),
+            ),
+            if (footer != null) ...[
+              const SizedBox(height: 16),
+              const Divider(color: Color(0x66FFFFFF)),
+              const SizedBox(height: 12),
+              Text(footer!, style: const TextStyle(color: Colors.white)),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class CareDetailRow extends StatelessWidget {
+  const CareDetailRow({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+  final String label, value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 10),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: const BoxDecoration(
+            color: CareTokens.mint,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 18, color: CareTokens.deepTeal),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: CareTokens.muted),
+              ),
+              const SizedBox(height: 3),
+              Text(value, style: Theme.of(context).textTheme.titleSmall),
+            ],
+          ),
+        ),
       ],
     ),
   );

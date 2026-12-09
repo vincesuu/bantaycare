@@ -167,7 +167,13 @@ class _CareReportPageState extends State<CareReportPage> {
       appBar: AppBar(title: const Text('Care report')),
       body: SafeArea(
         child: CarePage(
+          sheet: true,
           children: [
+            const CarePageHeader(
+              title: 'Care report',
+              subtitle: 'Schedule, completion and handover history.',
+            ),
+            const SizedBox(height: 20),
             const Text(
               'Only the patient owner can preview/export reports. Each action requires fresh online verification. Exported files remain outside the app’s control and cannot be recalled after sharing.',
             ),

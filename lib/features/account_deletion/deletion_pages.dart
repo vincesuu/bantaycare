@@ -38,10 +38,11 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
       appBar: AppBar(title: const Text('Delete account')),
       body: SafeArea(
         child: CarePage(
+          sheet: true,
           children: [
             Text(
               'Seven-day cancellation period',
-              style: Theme.of(context).textTheme.headlineSmall,
+              style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 12),
             Text(deletionImpact(widget.deletion.status?.role)),

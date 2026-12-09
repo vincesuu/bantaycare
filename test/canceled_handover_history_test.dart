@@ -1,3 +1,4 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
 import 'package:bantaycare/app/bantaycare_app.dart';
 import 'package:bantaycare/app/care_shell.dart';
 import 'package:bantaycare/features/auth/auth_repository.dart';
@@ -27,7 +28,10 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 Future<void> _tab(WidgetTester tester, String label) => _tap(
   tester,
-  find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
+  find.descendant(
+    of: find.byType(CareFloatingNavigation),
+    matching: find.text(label),
+  ),
 );
 
 CloudCareSession _session(WidgetTester tester) =>
@@ -111,7 +115,7 @@ void main() {
         findsOneWidget,
       );
       await _tab(tester, 'Handover');
-      expect(find.textContaining('Ready for review'), findsNothing);
+      expect(find.textContaining('Needs your review'), findsNothing);
       expect(find.text('No handovers awaiting your review'), findsOneWidget);
       // Another caregiver's awaiting note stays in history without becoming
       // this recipient's review count. Canceled received history stays reachable.

@@ -73,6 +73,8 @@ class RecurringTasksPage extends StatelessWidget {
           child: CarePage(
             children: [
               SessionStorageStatus(session: session),
+              const CareHeading('Repeating care', icon: Icons.repeat_rounded),
+              const SizedBox(height: 12),
               const Text(
                 'Each occurrence is a separate task. Edit or delete it from Today to change only that occurrence. Use Stop repeating to end a schedule. Changes require internet.',
               ),
@@ -88,6 +90,16 @@ class RecurringTasksPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: CareStatusChip(
+                          label: r.stopped == null ? 'Repeating' : 'Stopped',
+                          icon: r.stopped == null
+                              ? Icons.repeat
+                              : Icons.event_busy_outlined,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       Text(
                         r.title,
                         style: Theme.of(context).textTheme.titleMedium,

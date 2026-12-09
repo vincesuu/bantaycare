@@ -10,8 +10,9 @@ import '../../shared/formatters.dart';
 import '../../shared/state/care_state.dart';
 import '../../shared/state/cloud_care_session.dart';
 import '../../shared/widgets/care_components.dart';
+import '../../shared/widgets/care_notebook.dart';
+import '../../shared/widgets/care_notebook_palette.dart';
 import '../../shared/widgets/care_field_hints.dart';
-import '../../shared/widgets/care_page.dart';
 import '../../shared/widgets/offline_notice.dart';
 import '../account_deletion/deletion_controller.dart';
 import '../account_deletion/deletion_pages.dart';
@@ -373,40 +374,37 @@ class _AccountCirclesPageState extends State<AccountCirclesPage>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const CareHeading('Care tools'),
+        const CareNotebookSection('Care tools'),
         const SizedBox(height: 12),
-        CareActionGroup(
+        CareNotebookActions(
+          color: CareNotebookColors.tasks,
           children: [
             if (access.isOwner)
-              CareActionRow(
+              CareNotebookAction(
                 key: const ValueKey('edit-summary'),
                 label: 'Edit patient summary',
-                icon: Icons.edit_note_outlined,
                 onTap: access.online
                     ? () => _editProfile(context, summary: true)
                     : null,
               ),
-            CareActionRow(
+            CareNotebookAction(
               key: const ValueKey('emergency-contacts'),
               label: 'Emergency contacts',
-              icon: Icons.contact_phone_outlined,
               onTap: session.isLoaded
                   ? () => open(EmergencyContactsPage(access: access))
                   : null,
             ),
-            CareActionRow(
+            CareNotebookAction(
               key: const ValueKey('care-activity'),
               label: 'Care activity',
-              icon: Icons.history,
               onTap: session.isLoaded
                   ? () => open(CareActivityPage(access: access))
                   : null,
             ),
             if (access.isOwner)
-              CareActionRow(
+              CareNotebookAction(
                 key: const ValueKey('care-report'),
                 label: 'Care report (online)',
-                icon: Icons.picture_as_pdf_outlined,
                 onTap: access.online
                     ? () => open(CareReportPage(access: access))
                     : null,
@@ -445,8 +443,7 @@ class _AccountCirclesPageState extends State<AccountCirclesPage>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (session.isLoaded && _profile!.role == 'patient') ...[
-                        CarePanel(
-                          glass: true,
+                        CareNotebookSurface(
                           child: _InvitePanel(
                             repository: widget.repository,
                             circleId: _selected!,
@@ -457,17 +454,17 @@ class _AccountCirclesPageState extends State<AccountCirclesPage>
                       ],
                       _circleTools(context, session),
                       const SizedBox(height: 24),
-                      const CareHeading(
+                      const CareNotebookSection(
                         'Your account',
                         subtitle: 'Profile and settings',
                       ),
                       const SizedBox(height: 12),
-                      CarePanel(
-                        glass: true,
+                      CareNotebookSurface(
+                        color: CareNotebookColors.transfer,
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            InitialsAvatar(
+                            CareNotebookAvatar(
                               name: session.isLoaded
                                   ? session.activeCaregiver.name
                                   : _profile!.name,
@@ -504,32 +501,28 @@ class _AccountCirclesPageState extends State<AccountCirclesPage>
                         ),
                       ),
                       const SizedBox(height: 12),
-                      CareActionGroup(
+                      CareNotebookActions(
                         children: [
                           if (widget.repository is CircleToolsRepository)
-                            CareActionRow(
+                            CareNotebookAction(
                               key: const ValueKey('edit-profile'),
                               label: 'Edit profile',
-                              icon: Icons.person_outline,
                               onTap: session.isReadOnly || !session.isLoaded
                                   ? null
                                   : () => _editProfile(context),
                             ),
                           if (widget.reminders != null)
-                            CareActionRow(
+                            CareNotebookAction(
                               key: const ValueKey('reminders-setting'),
                               label: 'Reminders',
-                              icon: Icons.notifications_outlined,
                               onTap: _openReminders,
                             ),
-                          CareActionRow(
+                          CareNotebookAction(
                             label: 'Your care circles',
-                            icon: Icons.groups_outlined,
                             onTap: _chooseCircle,
                           ),
-                          CareActionRow(
+                          CareNotebookAction(
                             label: 'Sign out',
-                            icon: Icons.logout,
                             onTap: widget.controller.busy
                                 ? null
                                 : widget.controller.logout,
@@ -537,25 +530,24 @@ class _AccountCirclesPageState extends State<AccountCirclesPage>
                         ],
                       ),
                       if (widget.reminders?.error != null)
-                        CareFeedback(widget.reminders!.error!),
+                        CareNotebookFeedback(widget.reminders!.error!),
                       if (widget.reminders?.navigationMessage != null)
-                        CareFeedback(
+                        CareNotebookFeedback(
                           widget.reminders!.navigationMessage!,
                           tone: CareTone.info,
                         ),
                       if (widget.controller.error != null)
-                        CareFeedback(widget.controller.error!),
+                        CareNotebookFeedback(widget.controller.error!),
                       if (widget.deletion?.supported == true) ...[
                         const SizedBox(height: 24),
-                        const CareHeading('Account privacy'),
+                        const CareNotebookSection('Account privacy'),
                         const SizedBox(height: 12),
-                        CareActionGroup(
+                        CareNotebookActions(
                           children: [
-                            CareActionRow(
+                            CareNotebookAction(
                               key: const ValueKey('delete-account-setting'),
                               label: 'Delete account',
                               subtitle: 'Seven-day cancellation period',
-                              icon: Icons.person_off_outlined,
                               destructive: true,
                               onTap: session.isReadOnly || !session.isLoaded
                                   ? null
@@ -599,7 +591,7 @@ class _AccountCirclesPageState extends State<AccountCirclesPage>
         ],
       ),
       body: SafeArea(
-        child: CarePage(
+        child: CareNotebookPage(
           children: [
             if (_loading) ...[
               const CareLoading('Loading your account…'),
@@ -608,7 +600,7 @@ class _AccountCirclesPageState extends State<AccountCirclesPage>
                 if (_offlineAccount) OfflineNotice(lastSyncedAt: _cachedAt),
                 Text(
                   'Hello, ${_profile!.name}',
-                  style: Theme.of(context).textTheme.headlineSmall,
+                  style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 Text(
                   '${_profile!.role == 'patient' ? 'Patient' : 'Caregiver'} account · ${widget.profileEmail}',
@@ -661,17 +653,24 @@ class _AccountCirclesPageState extends State<AccountCirclesPage>
                 label: const Text('Refresh circles'),
               ),
               for (final circle in _circles)
-                Card(
-                  child: ListTile(
-                    minVerticalPadding: 16,
-                    title: Text(circle.patientName),
-                    subtitle: Text(
-                      _offlineAccount
-                          ? 'Open cached care circle'
-                          : 'Open care circle',
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Card(
+                    child: ListTile(
+                      leading: InitialsAvatar(
+                        name: circle.patientName,
+                        size: 40,
+                      ),
+                      minVerticalPadding: 16,
+                      title: Text(circle.patientName),
+                      subtitle: Text(
+                        _offlineAccount
+                            ? 'Open cached care circle'
+                            : 'Open care circle',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _open(circle.id),
                     ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _open(circle.id),
                   ),
                 ),
               if (!_offlineAccount &&
@@ -813,7 +812,7 @@ class _InvitePanelState extends State<_InvitePanel> {
       const Text(
         'Each code works once and expires after 24 hours. Share it only with your intended caregiver.',
       ),
-      if (_error != null) CareFeedback(_error!),
+      if (_error != null) CareNotebookFeedback(_error!),
       if (_busy) const CareLoading('Creating an invitation…'),
       if (_invite != null) ...[
         const SizedBox(height: 8),

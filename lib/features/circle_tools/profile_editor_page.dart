@@ -4,7 +4,7 @@ import '../../app/design_tokens.dart';
 import '../../shared/state/cloud_care_session.dart';
 import '../../shared/widgets/care_components.dart';
 import '../../shared/widgets/care_field_hints.dart';
-import '../../shared/widgets/care_page.dart';
+import '../../shared/widgets/care_notebook.dart';
 import '../../shared/widgets/care_unavailable_page.dart';
 import 'circle_tools_access.dart';
 import 'circle_tools_repository.dart';
@@ -101,9 +101,17 @@ class _ProfileEditorPageState extends State<ProfileEditorPage> {
           title: Text(widget.summary ? 'Patient summary' : 'Edit profile'),
         ),
         body: SafeArea(
-          child: CarePage(
+          child: CareNotebookPage(
+            sheet: true,
             children: [
-              CareFeedback(
+              CarePageHeader(
+                title: widget.summary ? 'Patient summary' : 'Your profile',
+                subtitle: widget.summary
+                    ? 'Information shared with your care circle.'
+                    : 'How your name appears in BantayCare.',
+              ),
+              const SizedBox(height: 16),
+              CareNotebookFeedback(
                 widget.summary
                     ? 'Only the patient owner can edit this shared summary.'
                     : 'Your role (${widget.role ?? 'account'}) cannot be changed. A name change updates your profile; names already kept in circle history stay as recorded.',
@@ -144,7 +152,7 @@ class _ProfileEditorPageState extends State<ProfileEditorPage> {
                       : null,
                 ),
               ),
-              if (_error != null) CareFeedback(_error!),
+              if (_error != null) CareNotebookFeedback(_error!),
               if (_busy) const CareLoading('Saving changes…'),
               const SizedBox(height: 16),
               FilledButton(

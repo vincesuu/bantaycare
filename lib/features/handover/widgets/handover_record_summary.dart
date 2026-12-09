@@ -5,6 +5,7 @@ import '../../../shared/formatters.dart';
 import '../../../shared/models/care_models.dart';
 import '../../../shared/state/care_state.dart';
 import '../../../shared/widgets/care_components.dart';
+import '../../../shared/widgets/care_notebook.dart';
 
 class HandoverRecordSummary extends StatelessWidget {
   const HandoverRecordSummary({
@@ -27,38 +28,10 @@ class HandoverRecordSummary extends StatelessWidget {
     final recipientUnavailable =
         handover.isAwaiting &&
         !session.isCircleMember(handover.incomingCaregiverId);
-    return CarePanel(
-      glass: true,
+    return CareNotebookSurface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: CareStatusChip(
-              label: cancellation != null
-                  ? 'Canceled'
-                  : recipientUnavailable
-                  ? 'Recipient no longer a member'
-                  : acknowledgment == null
-                  ? 'Needs review'
-                  : 'Read and acknowledged',
-              tone: cancellation != null
-                  ? CareTone.neutral
-                  : recipientUnavailable
-                  ? CareTone.neutral
-                  : acknowledgment == null
-                  ? CareTone.warning
-                  : CareTone.success,
-              icon: cancellation != null
-                  ? Icons.cancel_outlined
-                  : recipientUnavailable
-                  ? Icons.person_off_outlined
-                  : acknowledgment == null
-                  ? Icons.mark_email_unread_outlined
-                  : Icons.check_circle_outline,
-            ),
-          ),
-          const SizedBox(height: 10),
           Text(
             cancellation != null
                 ? 'Handover canceled'
@@ -67,42 +40,27 @@ class HandoverRecordSummary extends StatelessWidget {
                 : acknowledgment == null
                 ? 'Awaiting acknowledgment'
                 : 'Handover acknowledged',
-            // Long status words stay readable at large text sizes; the page and
-            // note section retain the editorial serif hierarchy.
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              InitialsAvatar(name: outgoing.name, size: 36),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'From ${outgoing.name} to ${incoming.name}',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                    Text(
-                      'Written ${timestampLabel(handover.writtenAt)}',
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: CareTokens.muted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          const SizedBox(height: 12),
+          Text(
+            'From ${outgoing.name} to ${incoming.name}',
+            style: Theme.of(context).textTheme.titleSmall,
           ),
-          const Divider(height: 24),
-          const CareHeading(
-            'Outgoing caregiver’s note',
-            icon: Icons.notes_rounded,
+          const SizedBox(height: 4),
+          Text(
+            'Written ${timestampLabel(handover.writtenAt)}',
+            style: const TextStyle(color: CareTokens.muted),
           ),
-          const SizedBox(height: 8),
-          Text(handover.note, style: Theme.of(context).textTheme.bodyLarge),
+          const Divider(height: 32),
+          const CareHeading('Outgoing caregiver’s note'),
+          const SizedBox(height: 12),
+          Text(
+            handover.note,
+            style: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(height: 1.55),
+          ),
           if (onOpen != null) ...[
             const SizedBox(height: 12),
             OutlinedButton.icon(
@@ -112,6 +70,35 @@ class HandoverRecordSummary extends StatelessWidget {
               label: const Text('View handover details'),
             ),
           ],
+          const CareNotebookSection('Handover timeline'),
+          _TimelineEntry(
+            title: 'Sent',
+            detail:
+                '${outgoing.name} to ${incoming.name}\n${timestampLabel(handover.writtenAt)}',
+            connected: true,
+          ),
+          if (cancellation != null)
+            _TimelineEntry(
+              title: 'Canceled',
+              detail:
+                  'Canceled by ${session.caregiverById(cancellation.caregiverId).name}\n${timestampLabel(cancellation.recordedAt)}',
+            )
+          else if (acknowledgment != null)
+            _TimelineEntry(
+              title: 'Read and acknowledged',
+              detail:
+                  'Acknowledged by ${session.caregiverById(acknowledgment.caregiverId).name}\n${timestampLabel(acknowledgment.recordedAt)}',
+            )
+          else
+            _TimelineEntry(
+              title: recipientUnavailable
+                  ? 'Recipient unavailable'
+                  : 'Awaiting review',
+              detail: recipientUnavailable
+                  ? 'The recipient no longer has circle access.'
+                  : '${incoming.name} has not acknowledged this note.',
+              pending: true,
+            ),
           const Divider(height: 24),
           if (cancellation == null)
             const Text(
@@ -125,18 +112,12 @@ class HandoverRecordSummary extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(cancellation.reason),
-            const SizedBox(height: 12),
-            Text(
-              'Canceled by ${session.caregiverById(cancellation.caregiverId).name}\n${timestampLabel(cancellation.recordedAt)}',
-            ),
             const SizedBox(height: 8),
             const Text(
               'The original handover and task snapshot are preserved. Tasks keep their own status.',
             ),
           ] else if (acknowledgment != null)
-            Text(
-              'Acknowledged by ${session.caregiverById(acknowledgment.caregiverId).name}\n${timestampLabel(acknowledgment.recordedAt)}',
-            )
+            const SizedBox.shrink()
           else if (recipientUnavailable)
             const Text(
               'This recipient can no longer acknowledge the handover. The original note and snapshots are preserved. The sender can still cancel while a circle member.',
@@ -183,4 +164,62 @@ class HandoverRecordSummary extends StatelessWidget {
       ),
     );
   }
+}
+
+class _TimelineEntry extends StatelessWidget {
+  const _TimelineEntry({
+    required this.title,
+    required this.detail,
+    this.connected = false,
+    this.pending = false,
+  });
+  final String title;
+  final String detail;
+  final bool connected;
+  final bool pending;
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 20,
+          child: Column(
+            children: [
+              const SizedBox(height: 5),
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: pending ? CareTokens.surface : CareTokens.teal,
+                  border: Border.all(
+                    color: pending ? CareTokens.muted : CareTokens.teal,
+                  ),
+                ),
+              ),
+              if (connected)
+                Expanded(
+                  child: VerticalDivider(width: 1, color: CareTokens.border),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 4),
+                Text(detail, style: const TextStyle(color: CareTokens.muted)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }

@@ -8,9 +8,13 @@ import '../../app/design_tokens.dart';
 /// Uniform scaling with a protected face region. Narrow/tall slots continue in
 /// emerald instead of zooming far enough to cut off a person.
 class CareHeroPlacement {
-  CareHeroPlacement(Size viewport, Alignment alignment) {
-    final photo = AppImages.careHeroPhoto;
-    final faces = AppImages.careHeroFaces;
+  CareHeroPlacement(
+    Size viewport,
+    Alignment alignment, {
+    CareHeroAsset image = AppImages.careHeroAsset,
+  }) {
+    final photo = image.photo;
+    final faces = image.faces;
     scale = math.min(
       math.max(viewport.width / photo.width, viewport.height / photo.height),
       math.min(viewport.width / faces.width, viewport.height / faces.height),
@@ -51,11 +55,16 @@ class CareHeroPlacement {
   late final Rect destination;
 }
 
-/// One source and one crop for account entry, care screens and the legacy demo.
+/// The default source stays with account entry and the legacy demo.
 /// Clipping happens in the widget tree; the supplied image is never rewritten.
 class CareHeroImage extends StatelessWidget {
-  const CareHeroImage({super.key, this.alignment = Alignment.topCenter});
+  const CareHeroImage({
+    super.key,
+    this.alignment = Alignment.topCenter,
+    this.image = AppImages.careHeroAsset,
+  });
   final Alignment alignment;
+  final CareHeroAsset image;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -64,7 +73,7 @@ class CareHeroImage extends StatelessWidget {
       if (viewport.isEmpty || !viewport.isFinite) {
         return const ColoredBox(color: CareTokens.deepTeal);
       }
-      final placement = CareHeroPlacement(viewport, alignment);
+      final placement = CareHeroPlacement(viewport, alignment, image: image);
       final photo = placement.destination;
       final fade = math.min(48.0, photo.height * .16);
       return ExcludeSemantics(
@@ -79,19 +88,19 @@ class CareHeroImage extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.contain,
                     child: SizedBox(
-                      width: AppImages.careHeroPhoto.width,
-                      height: AppImages.careHeroPhoto.height,
+                      width: image.photo.width,
+                      height: image.photo.height,
                       child: ClipRect(
                         child: OverflowBox(
                           alignment: Alignment.topLeft,
-                          minWidth: AppImages.careHeroSize.width,
-                          maxWidth: AppImages.careHeroSize.width,
-                          minHeight: AppImages.careHeroSize.height,
-                          maxHeight: AppImages.careHeroSize.height,
+                          minWidth: image.size.width,
+                          maxWidth: image.size.width,
+                          minHeight: image.size.height,
+                          maxHeight: image.size.height,
                           child: Image.asset(
-                            AppImages.careHero,
-                            width: AppImages.careHeroSize.width,
-                            height: AppImages.careHeroSize.height,
+                            image.path,
+                            width: image.size.width,
+                            height: image.size.height,
                             fit: BoxFit.contain,
                             excludeFromSemantics: true,
                             errorBuilder: (_, _, _) => const ColoredBox(

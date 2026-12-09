@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/design_tokens.dart';
+
 import '../../shared/formatters.dart';
 import '../../shared/models/circle_tools.dart';
 import '../../shared/widgets/care_components.dart';
@@ -129,7 +131,13 @@ class _CareActivityPageState extends State<CareActivityPage> {
               for (final event in _events)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Card(
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: CareTokens.surface,
+                      border: BorderDirectional(
+                        start: BorderSide(color: CareTokens.border, width: 2),
+                      ),
+                    ),
                     child: ListTile(
                       key: ValueKey('activity-${event.id}'),
                       contentPadding: const EdgeInsets.symmetric(

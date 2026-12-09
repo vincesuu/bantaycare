@@ -8,12 +8,27 @@ records a manual check, but this workspace did not independently repeat it.
 
 ## Purpose
 
-The [2 December 2026 restored UI checkpoint](CHECKPOINT_2026-12-02.md) retains the
-previous committed presentation from `86d9f23` (UI code from `ea067e9`), with three
-focused fixes for reminder-cleanup error scrolling, narrow time-picker controls,
-and offline contact fields. The premium redesign was reverted. The checkpoint
-records the 404-test suite and remaining device checks; product and backend
-contracts below remain in force.
+The [approved UI and authenticated imagery checkpoint](CHECKPOINT_2026-12-09.md)
+records the final presentation and **455 passing Flutter tests**. Today retains
+its existing name and route with its own scoped patient-header portrait.
+Authenticated Handover and Care Circle use the separate care-scene photo;
+authentication and demo imagery remain unchanged. The final Handover composition
+uses a photo-led shift hero, connected transfer folio and flat notebook history.
+The earlier pass descriptions below provide design history; backend and product
+contracts remain authoritative throughout.
+
+The [reference-led structural rebuild](REFERENCE_UI_REBUILD.md) replaces the
+rejected Calm Glass composition with an integrated patient/calendar masthead,
+responsive task/caregiver/handover grids, white form sheets and independent
+floating navigation controls. It builds from the restored checkpoint and retains
+its cleanup-error, narrow time-picker and offline-contact fixes. Existing routes,
+product behavior and backend contracts below remain in force. Figma inspection
+is quota-blocked; native Flutter verification and device limits are documented.
+
+The [focused Handover and Care Circle refinement](HANDOVER_CIRCLE_UI.md) replaces
+their preview/profile grids with a shift notebook, recorded-event timeline,
+patient initials header and vertical care-team directory. Today, authentication,
+the global theme and floating navigation are unchanged by this focused pass.
 
 BantayCare is a Flutter care-coordination app backed by Supabase. It coordinates
 scheduled care tasks and caregiver handovers through a patient-owned shared care
@@ -302,10 +317,15 @@ OS policy can prevent or delay delivery.
 
 ## Current UI design decisions
 
-- Warm ivory/emerald Material 3 theme with a charcoal text palette.
-- Original Material sans-serif family restored; text inherits theme metrics.
+- Pale mint/ivory and emerald Material 3 theme with deep green text.
+- Existing Material sans-serif family; text continues to follow OS scaling.
 - Three bottom destinations: Today, Handover, Care Circle.
-- Floating glass navigation and selected glass summaries/panels.
+- Independent floating capsule/circle navigation controls with readable labels.
+- Integrated patient/calendar masthead and responsive task tiles on Today.
+- Handover uses compact notebook rows, a review queue and complete direction-
+  filtered history. Details show only recorded sent/resolved timeline events.
+- Care Circle uses patient initials, a care-team directory, and grouped People,
+  Care tools, Account and Privacy actions. Dense reading areas remain opaque.
 - Static radial backdrop washes; no animated full-screen blur.
 - Frosted surfaces use clipped `BackdropFilter` bounded to 360dp; task rows,
   fields, status chips, and confirmation surfaces remain opaque.
@@ -319,8 +339,11 @@ OS policy can prevent or delay delivery.
 - Locally bundled photos use documented crops and exclude the bottom strip.
 - The interface does not use fictitious medical statistics or extra destinations.
 
-**Verified:** 404 Flutter tests and local/glass/photo renders from repository
-checkpoints. **Unverified:** physical-device/iOS GPU rendering, native reduce-
+**Verified:** the final checkpoint passes 455 Flutter tests. Earlier scoped passes
+include six notebook/responsive cases, eight authenticated-app render cases and
+72 focused native captures; the reference pass recorded 304 broader captures.
+The final image pass adds 20 focused Today/Care Circle native captures and 12
+Handover regression views. **Unverified:** physical-device/iOS GPU rendering, native reduce-
 transparency behavior, real keyboard/autofill, and TalkBack/VoiceOver behavior.
 
 ## Known limitations

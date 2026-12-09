@@ -7,7 +7,8 @@ import '../../shared/formatters.dart';
 import '../../shared/state/care_state.dart';
 import '../../shared/widgets/care_components.dart';
 import '../../shared/widgets/care_field_hints.dart';
-import '../../shared/widgets/care_page.dart';
+import '../../shared/widgets/care_notebook.dart';
+import '../../shared/widgets/care_notebook_palette.dart';
 import '../../shared/widgets/care_unavailable_page.dart';
 import '../../shared/widgets/session_storage_status.dart';
 import 'handover_review_page.dart';
@@ -189,7 +190,8 @@ class _HandoverEditorPageState extends State<HandoverEditorPage> {
         leading: BackButton(onPressed: _submitted ? null : _close),
       ),
       body: SafeArea(
-        child: CarePage(
+        child: CareNotebookPage(
+          sheet: true,
           children: [
             SessionStorageStatus(session: session),
             const CareHeading('Draft — not sent', icon: Icons.edit_note),
@@ -263,6 +265,8 @@ class _HandoverEditorPageState extends State<HandoverEditorPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const CareHeading('Care notes', icon: Icons.notes_rounded),
+                  const SizedBox(height: 20),
                   TextFormField(
                     enabled: editing,
                     key: const ValueKey('handover-note'),
@@ -300,7 +304,15 @@ class _HandoverEditorPageState extends State<HandoverEditorPage> {
                             ? 'Optional for a draft. Required before sending.'
                             : null,
                       ),
-                      hint: const Text('Choose a different caregiver'),
+                      hint: Text(
+                        'Choose a different caregiver',
+                        style: TextStyle(
+                          color: editing
+                              ? CareNotebookColors.helper
+                              : CareNotebookColors.disabled,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
                       items: [
                         for (final caregiver in session.caregivers)
                           if (caregiver.id != session.activeCaregiver.id)

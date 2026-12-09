@@ -1,8 +1,26 @@
 # Bundled images
 
-## Active shared photo
+## Today patient header photo
 
-All existing care hero slots now use the user-supplied `care_hero.webp`, through
+Only authenticated Today's patient header uses `today_patient_demo.jpg`, through
+`AppImages.todayPatientHero`. It uses the same responsive face-safe renderer and
+fallback; the Today route and heading are unchanged. This source is separate from
+the care-scene photo in Handover and Care Circle and from authentication imagery.
+See [TODAY_PATIENT_PROVENANCE.md](TODAY_PATIENT_PROVENANCE.md) for replacement and
+provenance details. A usable distribution license has not been verified.
+
+## Scoped authenticated care photo
+
+Authenticated Handover and Care Circle/patient profile use the user-supplied
+`authenticated_care_demo.jpg` through `AppImages.authenticatedCareHero`. This is a
+**replaceable demo asset; a usable distribution license has not been established**.
+See [AUTHENTICATED_CARE_PROVENANCE.md](AUTHENTICATED_CARE_PROVENANCE.md) for its
+source hash, dimensions, scope and replacement instructions. No new image is used
+in entry/authentication screens or the local demo. Today has its own scoped photo.
+
+## Existing default photo
+
+Default care hero slots use the user-supplied `care_hero.webp`, through
 `AppImages.careHero`. Both `AppImages.authHero` and `AppImages.caregivingPhoto`
 refer to this same path; do not put asset-path strings in individual screens.
 
@@ -30,7 +48,11 @@ The previous Pexels and AI-generated assets do not license this replacement.
 3. Update the provenance document with the supplier/source, photographer,
    license/permission evidence and any attribution requirements. Do not assume
    a replacement inherits another asset's license.
-4. Rebuild and fully relaunch the app to refresh the asset bundle. Inspect account
+4. For the scoped authenticated image, update the separate
+   `AppImages.authenticatedCareHero` descriptor instead. Keep the default constants
+   and source intact to preserve entry/authentication and demo imagery. Use the
+   separate `AppImages.todayPatientHero` descriptor for authenticated Today.
+5. Rebuild and fully relaunch the app to refresh the asset bundle. Inspect account
    welcome, login, signup, Today's photo banner, Care Circle and legacy welcome
    at normal/narrow/large-text and landscape sizes. No data or onboarding reset is
    necessary; use isolated test/demo storage to inspect legacy welcome.

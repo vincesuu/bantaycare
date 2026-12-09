@@ -5,6 +5,7 @@ import '../../shared/formatters.dart';
 import '../../shared/models/care_models.dart';
 import '../../shared/state/care_state.dart';
 import '../../shared/widgets/care_components.dart';
+import '../../shared/widgets/care_composition.dart';
 import '../../shared/widgets/care_page.dart';
 import '../../shared/widgets/care_unavailable_page.dart';
 import '../../shared/widgets/session_storage_status.dart';
@@ -100,6 +101,7 @@ class TaskDetailPage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               CarePanel(
+                color: CareTokens.mint,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -121,11 +123,19 @@ class TaskDetailPage extends StatelessWidget {
                     const SizedBox(height: 12),
                     Text(
                       task.title,
-                      style: Theme.of(context).textTheme.headlineSmall,
+                      style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: 12),
-                    Text(timestampLabel(task.scheduledAt)),
-                    Text(session.taskAssignmentLabel(task)),
+                    CareDetailRow(
+                      label: 'Schedule',
+                      value: timestampLabel(task.scheduledAt),
+                      icon: Icons.schedule_outlined,
+                    ),
+                    CareDetailRow(
+                      label: 'Assignment',
+                      value: session.taskAssignmentLabel(task),
+                      icon: Icons.person_outline_rounded,
+                    ),
                     if (task.isRecurring) ...[
                       const SizedBox(height: 8),
                       const Text(
@@ -136,7 +146,14 @@ class TaskDetailPage extends StatelessWidget {
                           '${recurrence.summary}\nOriginal occurrence date: ${task.occurrenceDate}',
                         ),
                     ],
-                    const Divider(height: 24),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              CareFormSheet(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     const CareHeading('Instructions'),
                     const SizedBox(height: 8),
                     Text(

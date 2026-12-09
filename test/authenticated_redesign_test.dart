@@ -1,3 +1,5 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -202,7 +204,7 @@ void main() {
           find.byKey(const ValueKey('acknowledge-handover')),
           findsNothing,
         );
-        expect(find.textContaining('Ready for review'), findsNothing);
+        expect(find.textContaining('Needs your review'), findsNothing);
         expect(find.byKey(const ValueKey('create-handover')), findsNothing);
         await tap(
           tester,
@@ -229,7 +231,7 @@ void main() {
       await tap(
         tester,
         find.descendant(
-          of: find.byType(NavigationBar),
+          of: find.byType(CareFloatingNavigation),
           matching: find.text('Care Circle'),
         ),
       );
@@ -276,7 +278,7 @@ void main() {
           findsNothing,
         );
         expect(
-          find.text('Ready for review (2)'),
+          find.text('Needs your review (2)'),
           user == 'recipient' ? findsOneWidget : findsNothing,
         );
         if (user == 'patient') {

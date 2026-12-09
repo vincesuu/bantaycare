@@ -6,7 +6,7 @@ import '../../shared/widgets/care_components.dart';
 import '../../shared/formatters.dart';
 import '../../shared/models/care_models.dart';
 import '../../shared/state/care_state.dart';
-import '../../shared/widgets/care_page.dart';
+import '../../shared/widgets/care_notebook.dart';
 import '../../shared/widgets/care_unavailable_page.dart';
 import '../../shared/widgets/session_storage_status.dart';
 import 'widgets/handover_record_summary.dart';
@@ -89,7 +89,7 @@ class HandoverDetailPage extends StatelessWidget {
               )
             : null,
         body: SafeArea(
-          child: CarePage(
+          child: CareNotebookPage(
             children: [
               Text(
                 session.isDemo
@@ -147,7 +147,7 @@ class HandoverDetailPage extends StatelessWidget {
                       status: current.isComplete ? 'Completed' : 'Pending',
                     )
                   else
-                    CarePanel(
+                    CareNotebookSurface(
                       key: ValueKey('current-${original.id}'),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,8 +195,7 @@ class _TaskDetails extends StatelessWidget {
   String get _assignmentLabel => session.taskAssignmentLabel(task);
 
   @override
-  Widget build(BuildContext context) => CarePanel(
-    color: isSnapshot ? CareTokens.snapshot : CareTokens.mint,
+  Widget build(BuildContext context) => CareNotebookSurface(
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

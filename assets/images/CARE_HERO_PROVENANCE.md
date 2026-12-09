@@ -1,5 +1,11 @@
 # Active shared care hero
 
+Scope update, 9 December 2026: this remains the unchanged default/authentication
+and demo photo. Authenticated Today uses its separate
+[patient header photo](TODAY_PATIENT_PROVENANCE.md). Handover and Care Circle use the
+separate [replaceable demo care photo](AUTHENTICATED_CARE_PROVENANCE.md). The
+original source and historical verification below remain intact.
+
 - Active file: `assets/images/care_hero.webp`.
 - Supplied by the user as `image-1.webp` on 1 November 2026. The bundled file is
   a byte-for-byte copy of that attachment, not an AI-generated replacement.

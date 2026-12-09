@@ -103,6 +103,11 @@ class _EmergencyContactsPageState extends State<EmergencyContactsPage> {
           child: CarePage(
             children: [
               SessionStorageStatus(session: session),
+              const CareHeading(
+                'Trusted contacts',
+                icon: Icons.contact_phone_outlined,
+              ),
+              const SizedBox(height: 12),
               const Text(
                 'Opening the phone dialer does not send an emergency alert. BantayCare does not dispatch emergency help. You decide whether to place a call.',
               ),

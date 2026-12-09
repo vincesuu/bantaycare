@@ -1,3 +1,5 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -143,7 +145,7 @@ void main() {
       addTearDown(auth.events.close);
       final cloud = FakeCloudRepository()..joined = true;
       await app(t, auth, cloud);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(CareFloatingNavigation), findsOneWidget);
       expect(find.text('Fictional demo data'), findsNothing);
       await tap(t, find.text('Care Circle'));
       expect(find.text('Your account'), findsOneWidget);
@@ -182,7 +184,7 @@ void main() {
         '0123456789abcdef0123456789abcdef',
       );
       await tap(t, find.byKey(const ValueKey('circle-submit')));
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(CareFloatingNavigation), findsOneWidget);
       expect(find.text('No tasks yet'), findsOneWidget);
       await tap(t, find.text('Handover'));
       expect(find.text('No handovers yet'), findsOneWidget);
@@ -214,7 +216,7 @@ void main() {
     );
     await tap(t, find.byKey(const ValueKey('auth-submit')));
     expect(auth.updatedPassword, 'newpassword123');
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(CareFloatingNavigation), findsOneWidget);
   });
   testWidgets('restoration failure offers retry and never opens care', (
     t,
@@ -297,7 +299,7 @@ void main() {
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(find.text('Task details'), findsNothing);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(CareFloatingNavigation), findsOneWidget);
   });
   testWidgets(
     'failed cloud completion stays pending and offers refresh before retry',

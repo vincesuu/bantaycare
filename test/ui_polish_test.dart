@@ -1,3 +1,5 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
+
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -136,7 +138,12 @@ void main() {
     expect(ratio, greaterThanOrEqualTo(3));
   });
 
-  for (final layout in [(390.0, 844.0, 1.0), (320.0, 640.0, 2.0)]) {
+  for (final layout in [
+    (390.0, 844.0, 1.0),
+    (390.0, 844.0, 2.0),
+    (320.0, 640.0, 1.0),
+    (320.0, 640.0, 2.0),
+  ]) {
     final (width, height, scale) = layout;
     final suffix = '${width.toInt()}-${(scale * 100).toInt()}';
     void size(WidgetTester tester) {
@@ -427,7 +434,7 @@ void main() {
       await _tap(
         tester,
         find.descendant(
-          of: find.byType(NavigationBar),
+          of: find.byType(CareFloatingNavigation),
           matching: find.text('Care Circle'),
         ),
       );

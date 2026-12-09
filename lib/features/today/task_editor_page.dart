@@ -256,6 +256,7 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
       appBar: AppBar(title: Text(_isEditing ? 'Edit task' : 'Add task')),
       body: SafeArea(
         child: CarePage(
+          sheet: true,
           children: [
             SessionStorageStatus(session: widget.session),
             Text(
@@ -276,6 +277,8 @@ class _TaskEditorPageState extends State<TaskEditorPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const CareHeading('Task plan', icon: Icons.task_alt_outlined),
+                  const SizedBox(height: 20),
                   TextFormField(
                     enabled: !_isSaving && !widget.session.isReadOnly,
                     key: const ValueKey('task-title'),

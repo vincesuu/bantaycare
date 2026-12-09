@@ -1,3 +1,5 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
+
 import 'dart:convert';
 
 import 'package:bantaycare/app/bantaycare_app.dart';
@@ -21,7 +23,10 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 Future<void> _tab(WidgetTester tester, String name) => _tap(
   tester,
-  find.descendant(of: find.byType(NavigationBar), matching: find.text(name)),
+  find.descendant(
+    of: find.byType(CareFloatingNavigation),
+    matching: find.text(name),
+  ),
 );
 
 Future<void> _start(WidgetTester tester, FakeCareRepository repository) async {

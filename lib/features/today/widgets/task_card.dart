@@ -48,92 +48,98 @@ class TaskCard extends StatelessWidget {
           icon: const Icon(Icons.chevron_right, size: 20),
         ),
     ];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final separate =
-            constraints.maxWidth < 300 ||
-            MediaQuery.textScalerOf(context).scale(14) > 20;
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _TaskTime(task.scheduledAt, overdue: overdue),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Semantics(
-                      button: true,
-                      hint: 'Open task details',
-                      child: InkWell(
-                        key: ValueKey('details-${task.id}'),
-                        onTap: onDetails,
-                        borderRadius: BorderRadius.circular(8),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                task.title,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                              const SizedBox(height: 6),
-                              _Assignment(
-                                name: assignedTo,
-                                completed: task.isComplete,
-                              ),
-                              const SizedBox(height: 6),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: [
-                                  CareStatusChip(
-                                    label: task.isComplete
-                                        ? 'Complete'
-                                        : overdue
-                                        ? 'Overdue'
-                                        : 'Pending',
-                                    tone: task.isComplete
-                                        ? CareTone.success
-                                        : overdue
-                                        ? CareTone.error
-                                        : CareTone.info,
-                                  ),
-                                  if (task.isRecurring)
-                                    const CareStatusChip(
-                                      label: 'Recurring',
-                                      icon: Icons.repeat,
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
+    return Card(
+      key: ValueKey('task-tile-${task.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              label: timeLabel(task.scheduledAt.toLocal()),
+              child: ExcludeSemantics(
+                child: Wrap(
+                  spacing: 4,
+                  children: [
+                    for (final part in timeLabel(
+                      task.scheduledAt.toLocal(),
+                    ).split(' '))
+                      Text(
+                        part,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: overdue
+                                  ? CareTokens.error
+                                  : CareTokens.teal,
+                            ),
                       ),
-                    ),
-                  ),
-                  if (!separate)
-                    Row(mainAxisSize: MainAxisSize.min, children: actions),
-                ],
-              ),
-              if (separate)
-                Wrap(alignment: WrapAlignment.end, children: actions),
-              if (task.completion case final completion?) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Completed by $completedBy\n${timestampLabel(completion.recordedAt)}',
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: CareTokens.muted),
+                  ],
                 ),
-              ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Semantics(
+              button: true,
+              hint: 'Open task details',
+              child: InkWell(
+                key: ValueKey('details-${task.id}'),
+                onTap: onDetails,
+                borderRadius: BorderRadius.circular(12),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        task.title,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontSize: 17, height: 1.25),
+                      ),
+
+                      const SizedBox(height: 12),
+                      _Assignment(name: assignedTo, completed: task.isComplete),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          CareStatusChip(
+                            label: task.isComplete
+                                ? 'Complete'
+                                : overdue
+                                ? 'Overdue'
+                                : 'Pending',
+                            tone: task.isComplete
+                                ? CareTone.success
+                                : overdue
+                                ? CareTone.error
+                                : CareTone.info,
+                          ),
+                          if (task.isRecurring)
+                            const CareStatusChip(
+                              label: 'Recurring',
+                              icon: Icons.repeat,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Wrap(alignment: WrapAlignment.end, children: actions),
+            if (task.completion case final completion?) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Completed by $completedBy\n${timestampLabel(completion.recordedAt)}',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: CareTokens.muted),
+              ),
             ],
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 }

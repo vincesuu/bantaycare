@@ -23,7 +23,9 @@ class CareBackdrop extends StatelessWidget {
           Positioned.fill(
             child: IgnorePointer(
               child: ExcludeSemantics(
-                child: CustomPaint(painter: _WashPainter()),
+                child: CareTransparency.opaqueOf(context)
+                    ? const ColoredBox(color: CareTokens.background)
+                    : CustomPaint(painter: _WashPainter()),
               ),
             ),
           ),
@@ -59,7 +61,7 @@ class _WashPainter extends CustomPainter {
 
     wash(const Alignment(1.05, -.85), .85, CareTokens.emeraldWash);
     wash(const Alignment(-1.1, .25), .7, CareTokens.mintWash);
-    wash(const Alignment(.8, 1.1), .65, const Color(0x998CCABB));
+    wash(const Alignment(.8, 1.1), .65, const Color(0x55C1E4D8));
   }
 
   @override
@@ -96,8 +98,8 @@ class CareGlassPanel extends StatelessWidget {
             : const [
                 BoxShadow(
                   color: CareTokens.glassShadow,
-                  blurRadius: 20,
-                  offset: Offset(0, 7),
+                  blurRadius: 24,
+                  offset: Offset(0, 8),
                 ),
               ],
       ),

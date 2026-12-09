@@ -1,3 +1,5 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
+
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -47,34 +49,37 @@ void main() {
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   });
 
-  test('headings inherit the original Material family and retain glass typography metrics', () {
-    final original = ThemeData(useMaterial3: true).textTheme;
-    final current = AppTheme.light().textTheme;
-    for (final (style, baseline, size, weight, height) in [
-      (
-        current.headlineMedium!,
-        original.headlineMedium!,
-        28.0,
-        FontWeight.w600,
-        1.2,
-      ),
-      (
-        current.headlineSmall!,
-        original.headlineSmall!,
-        20.0,
-        FontWeight.w700,
-        1.25,
-      ),
-      (current.titleLarge!, original.titleLarge!, 20.0, FontWeight.w600, 1.3),
-    ]) {
-      expect(style.fontFamily, baseline.fontFamily);
-      expect(style.fontFamilyFallback, baseline.fontFamilyFallback);
-      expect(style.fontSize, size);
-      expect(style.fontWeight, weight);
-      expect(style.height, height);
-    }
-    expect(current.bodyMedium!.fontFamily, original.bodyMedium!.fontFamily);
-  });
+  test(
+    'headings inherit the Material family with calm glass typography metrics',
+    () {
+      final original = ThemeData(useMaterial3: true).textTheme;
+      final current = AppTheme.light().textTheme;
+      for (final (style, baseline, size, weight, height) in [
+        (
+          current.headlineMedium!,
+          original.headlineMedium!,
+          32.0,
+          FontWeight.w600,
+          1.15,
+        ),
+        (
+          current.headlineSmall!,
+          original.headlineSmall!,
+          20.0,
+          FontWeight.w700,
+          1.25,
+        ),
+        (current.titleLarge!, original.titleLarge!, 20.0, FontWeight.w600, 1.3),
+      ]) {
+        expect(style.fontFamily, baseline.fontFamily);
+        expect(style.fontFamilyFallback, baseline.fontFamilyFallback);
+        expect(style.fontSize, size);
+        expect(style.fontWeight, weight);
+        expect(style.height, height);
+      }
+      expect(current.bodyMedium!.fontFamily, original.bodyMedium!.fontFamily);
+    },
+  );
 
   test('glass text retains AA contrast over the darkest color wash', () {
     for (final wash in [
@@ -350,7 +355,7 @@ void main() {
         await tester.pumpAndSettle();
         final suffix = '${width.toInt()}-${(scale * 100).toInt()}';
         expect(find.byType(BackdropFilter), findsWidgets);
-        final nav = find.byType(NavigationBar);
+        final nav = find.byType(CareFloatingNavigation);
         expect(tester.getRect(nav).bottom, lessThanOrEqualTo(820));
         expect(tester.getRect(nav).left, greaterThanOrEqualTo(16));
         for (final destination in ['Today', 'Handover', 'Care Circle']) {

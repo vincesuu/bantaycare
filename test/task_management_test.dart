@@ -1,3 +1,4 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
 import 'package:bantaycare/app/bantaycare_app.dart';
 import 'package:bantaycare/features/today/widgets/task_card.dart';
 import 'package:flutter/material.dart';
@@ -19,7 +20,10 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 Future<void> _openTab(WidgetTester tester, String label) async {
   await _tap(
     tester,
-    find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
+    find.descendant(
+      of: find.byType(CareFloatingNavigation),
+      matching: find.text(label),
+    ),
   );
 }
 

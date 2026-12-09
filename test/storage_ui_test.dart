@@ -1,3 +1,5 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
+
 import 'dart:async';
 
 import 'package:bantaycare/app/bantaycare_app.dart';
@@ -26,7 +28,10 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 Future<void> _tab(WidgetTester tester, String name) => _tap(
   tester,
-  find.descendant(of: find.byType(NavigationBar), matching: find.text(name)),
+  find.descendant(
+    of: find.byType(CareFloatingNavigation),
+    matching: find.text(name),
+  ),
 );
 
 Future<void> _restart(
@@ -48,7 +53,7 @@ void main() {
     );
     expect(find.text('Loading local demo data…'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(CareFloatingNavigation), findsNothing);
     repository.readGate!.complete();
     await tester.pumpAndSettle();
     expect(repository.saves, 1);
@@ -93,7 +98,7 @@ void main() {
       await _start(tester, repository);
       expect(find.text('Local data could not be loaded'), findsOneWidget);
       expect(find.textContaining('Saved data is unreadable'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(CareFloatingNavigation), findsNothing);
       expect(repository.saves, 0);
       await _tap(tester, find.text('Retry loading'));
       expect(repository.storedJson, '{unreadable');

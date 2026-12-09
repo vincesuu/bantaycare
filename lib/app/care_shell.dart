@@ -13,6 +13,8 @@ import '../shared/state/care_state.dart';
 import '../shared/state/care_session.dart';
 import '../shared/widgets/care_page.dart';
 import '../shared/widgets/care_glass.dart';
+import '../shared/widgets/care_components.dart';
+import '../shared/widgets/care_composition.dart';
 import '../shared/widgets/reset_demo_button.dart';
 import '../shared/widgets/session_storage_status.dart';
 
@@ -178,53 +180,45 @@ class _CareShellState extends State<CareShell> with WidgetsBindingObserver {
                           ),
                         ),
                       ),
-                    Container(
-                      width: double.infinity,
-                      color: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 688),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'BantayCare',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .labelLarge
-                                          ?.copyWith(color: CareTokens.teal),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _session.isDemo
-                                          ? 'Fictional demo data'
-                                          : 'Your shared care circle',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (!_session.isDemo)
-                                IconButton(
-                                  tooltip: 'Refresh care data',
-                                  onPressed:
-                                      _session.isLoading || _session.isSaving
-                                      ? null
-                                      : _session.load,
-                                  icon: const Icon(Icons.refresh, size: 20),
-                                ),
-                            ],
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+                      child: Row(
+                        children: [
+                          InitialsAvatar(
+                            name: _session.activeCaregiver.name,
+                            size: 36,
                           ),
-                        ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'BantayCare',
+                                  style: Theme.of(context).textTheme.labelMedium
+                                      ?.copyWith(color: CareTokens.teal),
+                                ),
+                                Text(
+                                  _session.activeCaregiver.name,
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                                if (_session.isDemo)
+                                  const Text(
+                                    'Fictional demo data',
+                                    style: TextStyle(fontSize: 11),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          if (!_session.isDemo)
+                            IconButton.filledTonal(
+                              tooltip: 'Refresh care data',
+                              onPressed: _session.isLoading || _session.isSaving
+                                  ? null
+                                  : _session.load,
+                              icon: const Icon(Icons.refresh, size: 20),
+                            ),
+                        ],
                       ),
                     ),
                     if (_session.isLoading ||
@@ -270,41 +264,15 @@ class _CareShellState extends State<CareShell> with WidgetsBindingObserver {
             ),
             bottomNavigationBar: SafeArea(
               top: false,
-              minimum: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-              child: CareGlassPanel(
-                padding: 0,
-                radius: 28,
-                child: NavigationBar(
-                  animationDuration: CareMotion.duration(context),
-                  height:
-                      68 +
-                      32 *
-                          (MediaQuery.textScalerOf(context).scale(12) / 12 - 1)
-                              .clamp(0, 2),
-                  selectedIndex: _selectedTab,
-                  onDestinationSelected: (index) {
-                    if (!_session.isResetting) {
-                      setState(() => _selectedTab = index);
-                    }
-                  },
-                  destinations: const [
-                    NavigationDestination(
-                      icon: Icon(Icons.today_outlined),
-                      selectedIcon: Icon(Icons.today),
-                      label: 'Today',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.swap_horiz_outlined),
-                      selectedIcon: Icon(Icons.swap_horiz),
-                      label: 'Handover',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.people_outline),
-                      selectedIcon: Icon(Icons.people),
-                      label: 'Care Circle',
-                    ),
-                  ],
-                ),
+              minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: CareFloatingNavigation(
+                animationDuration: CareMotion.duration(context),
+                selectedIndex: _selectedTab,
+                onDestinationSelected: (index) {
+                  if (!_session.isResetting) {
+                    setState(() => _selectedTab = index);
+                  }
+                },
               ),
             ),
           ),

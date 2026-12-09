@@ -31,9 +31,15 @@ class SessionStorageStatus extends StatelessWidget {
           liveRegion: true,
           child: Container(
             width: double.infinity,
-            color: error == null
-                ? colors.surfaceContainer
-                : colors.errorContainer,
+            decoration: BoxDecoration(
+              color: error == null
+                  ? colors.surfaceContainer
+                  : colors.errorContainer,
+              borderRadius: BorderRadius.circular(CareTokens.fieldRadius),
+              border: Border.all(
+                color: error == null ? CareTokens.border : CareTokens.error,
+              ),
+            ),
             padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

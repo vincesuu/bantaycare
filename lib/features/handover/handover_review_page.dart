@@ -4,7 +4,7 @@ import '../../shared/formatters.dart';
 import '../../shared/models/handover_review.dart';
 import '../../shared/state/care_state.dart';
 import '../../shared/widgets/care_components.dart';
-import '../../shared/widgets/care_page.dart';
+import '../../shared/widgets/care_notebook.dart';
 import '../../shared/widgets/care_unavailable_page.dart';
 import '../../shared/widgets/session_storage_status.dart';
 
@@ -28,7 +28,8 @@ class HandoverReviewPage extends StatelessWidget {
       return Scaffold(
         appBar: AppBar(title: const Text('Review handover')),
         body: SafeArea(
-          child: CarePage(
+          child: CareNotebookPage(
+            sheet: true,
             children: [
               SessionStorageStatus(session: session),
               const CareHeading('Draft — not sent'),

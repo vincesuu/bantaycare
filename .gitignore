@@ -123,3 +123,9 @@ key.properties
 **/node_modules/
 supabase/.temp/
 supabase/.branches/
+
+# Local, superseded design experiments and generated review archives.
+/docs/design/premium/
+/docs/PREMIUM_UI_IMPLEMENTATION.md
+/docs/FINAL_UI_REVIEW.md
+/docs/CALM_GLASS_UI.md

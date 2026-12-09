@@ -1,3 +1,4 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
 import 'package:bantaycare/app/app_theme.dart';
 import 'package:bantaycare/app/care_shell.dart';
 import 'package:bantaycare/features/today/widgets/task_card.dart';
@@ -224,7 +225,7 @@ void main() {
         await _tap(
           tester,
           find.descendant(
-            of: find.byType(NavigationBar),
+            of: find.byType(CareFloatingNavigation),
             matching: find.text(tab),
           ),
         );

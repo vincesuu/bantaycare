@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/design_tokens.dart';
 import '../../shared/widgets/care_components.dart';
+import '../../shared/widgets/care_composition.dart';
 import '../../shared/widgets/care_field_hints.dart';
 import '../../shared/widgets/care_page.dart';
 import 'auth_controller.dart';
@@ -149,16 +150,6 @@ class _AuthPageState extends State<AuthPage> {
         if (!photoForm) ...[
           const Icon(Icons.volunteer_activism_outlined, size: 48),
           const SizedBox(height: 20),
-        ] else ...[
-          const Text(
-            'BantayCare',
-            style: TextStyle(
-              color: CareTokens.teal,
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
         ],
         Semantics(
           header: true,
@@ -166,7 +157,7 @@ class _AuthPageState extends State<AuthPage> {
             title,
             style: photoForm
                 ? const TextStyle(
-                    fontSize: 28,
+                    fontSize: 34,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -.6,
                     height: 1.15,
@@ -451,7 +442,7 @@ class _AuthPageState extends State<AuthPage> {
         page = AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle.dark,
           child: Scaffold(
-            backgroundColor: Colors.white,
+            backgroundColor: CareTokens.background,
             body: SingleChildScrollView(
               key: ValueKey(_mode),
               controller: _scroll,
@@ -469,15 +460,13 @@ class _AuthPageState extends State<AuthPage> {
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 480),
                             child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                24,
-                                24,
-                                24,
-                                28,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: children,
+                              padding: EdgeInsets.zero,
+                              child: CareFormSheet(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: children,
+                                ),
                               ),
                             ),
                           ),

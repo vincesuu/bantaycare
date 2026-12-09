@@ -102,10 +102,15 @@ class _WeekStripState extends State<WeekStrip> {
                   ),
                   icon: const Icon(Icons.chevron_left, size: 20),
                 ),
-                TextButton(
-                  key: const ValueKey('select-today'),
-                  onPressed: widget.onToday,
-                  child: const Text('Today'),
+                Flexible(
+                  child: TextButton(
+                    key: const ValueKey('select-today'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                    ),
+                    onPressed: widget.onToday,
+                    child: const Text('Today'),
+                  ),
                 ),
                 IconButton(
                   key: const ValueKey('next-day'),
@@ -163,12 +168,19 @@ class _WeekStripState extends State<WeekStrip> {
                             width: 48 * scale.clamp(1, 2),
                             child: Material(
                               color: selected
-                                  ? CareTokens.teal
-                                  : CareTokens.mint,
-                              borderRadius: BorderRadius.circular(16),
+                                  ? CareTokens.deepTeal
+                                  : CareTokens.surface,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(24),
+                                side: BorderSide(
+                                  color: selected
+                                      ? CareTokens.deepTeal
+                                      : CareTokens.border,
+                                ),
+                              ),
                               child: InkWell(
                                 key: ValueKey('day-${dateKey(date)}'),
-                                borderRadius: BorderRadius.circular(16),
+                                borderRadius: BorderRadius.circular(24),
                                 onTap: () => onSelected(date),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(

@@ -12,12 +12,16 @@ class HandoverHistoryTile extends StatelessWidget {
     required this.handover,
     required this.onOpen,
     this.keyPrefix = 'handover-history',
+    this.primaryAction = false,
+    this.alternate = false,
   });
 
   final CareState session;
   final Handover handover;
   final VoidCallback onOpen;
   final String keyPrefix;
+  final bool primaryAction;
+  final bool alternate;
 
   @override
   Widget build(BuildContext context) => HandoverSummaryCard(
@@ -26,5 +30,7 @@ class HandoverHistoryTile extends StatelessWidget {
     onOpen: onOpen,
     history: true,
     keyPrefix: keyPrefix,
+    primaryAction: primaryAction,
+    alternate: alternate,
   );
 }

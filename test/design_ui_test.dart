@@ -1,3 +1,5 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
+
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -24,7 +26,10 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 
 Future<void> _tab(WidgetTester tester, String label) => _tap(
   tester,
-  find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
+  find.descendant(
+    of: find.byType(CareFloatingNavigation),
+    matching: find.text(label),
+  ),
 );
 
 Future<void> _start(
@@ -111,7 +116,7 @@ void main() {
       session.dispose();
       await _start(tester, repository);
       await _tab(tester, 'Handover');
-      expect(find.text('Ready for review (1)'), findsOneWidget);
+      expect(find.text('Needs your review (1)'), findsOneWidget);
       expect(find.byKey(const ValueKey('acknowledge-handover')), findsNothing);
       await _tap(
         tester,
@@ -158,7 +163,7 @@ void main() {
     await _start(tester);
     expect(
       tester
-          .widget<NavigationBar>(find.byType(NavigationBar))
+          .widget<CareFloatingNavigation>(find.byType(CareFloatingNavigation))
           .animationDuration,
       Duration.zero,
     );
@@ -206,8 +211,17 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('AS'), findsOneWidget);
-      expect(find.text('MR'), findsOneWidget);
+      expect(
+        find.descendant(of: activeCard, matching: find.text('AS')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('caregiver-card-marco')),
+          matching: find.text('MR'),
+        ),
+        findsOneWidget,
+      );
       await _tap(tester, find.byKey(const ValueKey('reset-demo-data')));
       await _tap(tester, find.text('Cancel'));
       expect(tester.takeException(), isNull);
@@ -231,7 +245,7 @@ void main() {
         find.textContaining('Changes could not be saved.'),
         findsOneWidget,
       );
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(CareFloatingNavigation), findsOneWidget);
       repository.failSaves = false;
       await _tap(tester, find.text('Retry save'));
       expect(find.textContaining('Changes could not be saved.'), findsNothing);

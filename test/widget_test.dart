@@ -1,3 +1,4 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
 import 'package:bantaycare/app/bantaycare_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +10,10 @@ final demoTime = DateTime(2026, 10, 11, 10, 15);
 
 Future<void> openTab(WidgetTester tester, String label) async {
   await tester.tap(
-    find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
+    find.descendant(
+      of: find.byType(CareFloatingNavigation),
+      matching: find.text(label),
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -44,7 +48,9 @@ void main() {
     expect(find.text('BantayCare'), findsOneWidget);
     expect(find.text('Fictional demo data'), findsOneWidget);
     expect(find.text('1 of 4 tasks complete'), findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(3));
+    for (var index = 0; index < 3; index++) {
+      expect(find.byKey(ValueKey('nav-$index')).hitTestable(), findsOneWidget);
+    }
 
     await openTab(tester, 'Handover');
     expect(find.text('Outgoing caregiver’s note'), findsNothing);
@@ -58,7 +64,20 @@ void main() {
     expect(find.text('Elena Cruz'), findsOneWidget);
     expect(find.text('Fictional demo patient'), findsOneWidget);
     expect(find.text('Ana Santos'), findsOneWidget);
-    expect(find.text('Marco Reyes'), findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('caregiver-card-marco')),
+        matching: find.text('Marco Reyes'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('caregiver-marco')),
+        matching: find.text('Marco Reyes'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('completes a task with an enduring caregiver and timestamp', (

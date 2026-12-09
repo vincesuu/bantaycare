@@ -11,7 +11,9 @@ import 'package:bantaycare/features/welcome/welcome_page.dart';
 import 'package:bantaycare/shared/state/care_session.dart';
 import 'package:bantaycare/shared/widgets/care_hero_image.dart';
 import 'package:bantaycare/shared/widgets/care_photo.dart';
+import 'package:bantaycare/shared/widgets/care_notebook.dart';
 import 'package:flutter/material.dart';
+import 'package:bantaycare/shared/widgets/care_composition.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,8 +83,15 @@ Rect _checkFaces(WidgetTester tester) {
 }
 
 Future<void> _capture(WidgetTester tester, String name) async {
-  final faces = _checkFaces(tester).deflate(.1);
-  final banner = find.byType(CarePhotoBanner);
+  final isCircle = find.byType(CareCirclePage).evaluate().isNotEmpty;
+  if (isCircle) {
+    expect(find.byType(CareHeroImage), findsNothing);
+    expect(find.byType(CareNotebookIdentity), findsOneWidget);
+  }
+  final faces = isCircle ? Rect.zero : _checkFaces(tester).deflate(.1);
+  final banner = find.byWidgetPredicate(
+    (widget) => widget is CarePhotoBanner || widget is CareMasthead,
+  );
   if (banner.evaluate().isNotEmpty) {
     for (final element
         in find
@@ -279,7 +288,7 @@ void main() {
     (720.0, 1024.0, 1.0),
   ]) {
     testWidgets(
-      'all six hero screens preserve faces at $width x $height / $scale',
+      'hero screens preserve faces and circle uses patient initials at $width x $height / $scale',
       (tester) async {
         tester.view.physicalSize = Size(width, height);
         tester.view.devicePixelRatio = 1;
@@ -317,7 +326,7 @@ void main() {
             ),
           ),
         );
-        await tester.ensureVisible(find.byType(CarePhotoBanner));
+        await tester.ensureVisible(find.byType(CareMasthead));
         await _capture(tester, 'today-$suffix');
         await _show(
           tester,

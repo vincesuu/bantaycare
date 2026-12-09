@@ -1,3 +1,4 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
 import 'package:bantaycare/app/bantaycare_app.dart';
 import 'package:bantaycare/features/auth/auth_repository.dart';
 import 'package:bantaycare/features/handover/handover_detail_page.dart';
@@ -78,7 +79,7 @@ Future<FakeCloudRepository> _open(
   await _tap(
     tester,
     find.descendant(
-      of: find.byType(NavigationBar),
+      of: find.byType(CareFloatingNavigation),
       matching: find.text('Handover'),
     ),
   );

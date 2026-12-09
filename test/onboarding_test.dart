@@ -1,3 +1,5 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -32,17 +34,17 @@ void main() {
     final repository = FakeCareRepository();
     await _start(tester, repository);
     expect(find.text('Care together.\nEvery day.'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(CareFloatingNavigation), findsNothing);
     expect((await repository.load())!.onboardingCompleted, isFalse);
     expect((await repository.load())!.tasks, hasLength(4));
     await _tap(tester, find.byKey(const ValueKey('get-started')));
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(CareFloatingNavigation), findsOneWidget);
     expect((await repository.load())!.onboardingCompleted, isTrue);
     final saved = repository.storedJson;
     await tester.pumpWidget(const SizedBox.shrink());
     await _start(tester, repository);
     expect(find.byKey(const ValueKey('get-started')), findsNothing);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(CareFloatingNavigation), findsOneWidget);
     expect(repository.storedJson, saved);
   });
 
@@ -56,11 +58,11 @@ void main() {
       find.textContaining('Could not save your welcome preference'),
       findsOneWidget,
     );
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(CareFloatingNavigation), findsNothing);
     expect(repository.storedJson, saved);
     repository.failSaves = false;
     await _tap(tester, find.byKey(const ValueKey('get-started')));
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(CareFloatingNavigation), findsOneWidget);
     expect((await repository.load())!.onboardingCompleted, isTrue);
   });
 
@@ -76,11 +78,11 @@ void main() {
       await tester.pump();
       expect(tester.widget<FilledButton>(button).onPressed, isNull);
       expect(find.text('Saving…'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(CareFloatingNavigation), findsNothing);
       expect(repository.saves, 2);
       repository.saveGate!.complete();
       await tester.pumpAndSettle();
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(CareFloatingNavigation), findsOneWidget);
     },
   );
 
@@ -182,7 +184,7 @@ void main() {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       expect(tester.takeException(), isNull);
       await _tap(tester, button);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(CareFloatingNavigation), findsOneWidget);
       expect(tester.takeException(), isNull);
     } finally {
       handle.dispose();

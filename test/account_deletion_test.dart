@@ -1,3 +1,5 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
+
 import 'dart:async';
 
 import 'package:bantaycare/app/app_theme.dart';
@@ -391,7 +393,7 @@ void main() {
       await tap(
         tester,
         find.descendant(
-          of: find.byType(NavigationBar),
+          of: find.byType(CareFloatingNavigation),
           matching: find.text('Care Circle'),
         ),
       );
@@ -414,7 +416,7 @@ void main() {
       );
       await tap(tester, find.byKey(const ValueKey('request-account-deletion')));
       expect(find.text('Deletion requested'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(CareFloatingNavigation), findsNothing);
       expect(cache.entries, isEmpty);
       expect(cache.drafts, isEmpty);
       expect(reminders.scheduled, isEmpty);
@@ -425,7 +427,7 @@ void main() {
         find.byKey(const ValueKey('confirm-cancel-account-deletion')),
       );
       expect(repository.cancels, 1);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(CareFloatingNavigation), findsNothing);
       expect(find.text('Your care circles'), findsOneWidget);
       expect(find.text('Join circle'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
@@ -452,7 +454,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.textContaining('owned circle is suspended'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(CareFloatingNavigation), findsNothing);
       expect(cloud.readCount, 0);
       expect(
         find.byKey(const ValueKey('cancel-account-deletion')),
@@ -513,7 +515,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Verify deletion status'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(CareFloatingNavigation), findsNothing);
       expect(cache.entries, isEmpty);
       expect(cloud.readCount, 0);
       await tester.pumpWidget(const SizedBox());

@@ -1,3 +1,5 @@
+import 'package:bantaycare/shared/widgets/care_composition.dart';
+
 import 'dart:async';
 
 import 'package:bantaycare/app/app_theme.dart';
@@ -275,11 +277,11 @@ void main() {
       await _tap(
         tester,
         find.descendant(
-          of: find.byType(NavigationBar),
+          of: find.byType(CareFloatingNavigation),
           matching: find.text('Handover'),
         ),
       );
-      expect(find.text('Ready for review (1)'), findsOneWidget);
+      expect(find.text('Needs your review (1)'), findsOneWidget);
       final history = find.byKey(const ValueKey('handover-history-handover'));
       expect(
         find.descendant(of: history, matching: find.text('Canceled')),
@@ -325,13 +327,13 @@ void main() {
     await _tap(
       tester,
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(CareFloatingNavigation),
         matching: find.text('Handover'),
       ),
     );
     expect(find.text('No handovers awaiting your review'), findsOneWidget);
     expect(find.text('All handovers acknowledged'), findsNothing);
-    expect(find.textContaining('Ready for review'), findsNothing);
+    expect(find.textContaining('Needs your review'), findsNothing);
   });
 
   testWidgets(

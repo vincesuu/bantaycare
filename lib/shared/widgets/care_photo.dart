@@ -3,14 +3,21 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'care_hero_image.dart';
+import '../../app/app_images.dart';
 import '../../app/design_tokens.dart';
 
 /// Shared care hero; account/profile identities remain independent of the photo.
 class CarePhoto extends StatelessWidget {
-  const CarePhoto({super.key, this.alignment = const Alignment(0, -.6)});
+  const CarePhoto({
+    super.key,
+    this.alignment = const Alignment(0, -.6),
+    this.image = AppImages.careHeroAsset,
+  });
   final Alignment alignment;
+  final CareHeroAsset image;
   @override
-  Widget build(BuildContext context) => CareHeroImage(alignment: alignment);
+  Widget build(BuildContext context) =>
+      CareHeroImage(alignment: alignment, image: image);
 }
 
 class CarePhotoBanner extends StatelessWidget {
